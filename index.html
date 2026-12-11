@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boomer mobile</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Boomer">
+<meta name="claude:search" content="Maquette fonctionnelle d'une application iPhone de dépannage informatique : scanner un message d'erreur Windows pour l'identifier, glisser l'appareil en panne sur Boomer pour obtenir la marche à suivre, glisser le curseur vers Résolu ou Pas résolu, et consulter le registre des incidents.">
+<style>
+/* VOICE: rassurant, très court, gros boutons
+   IDEA: une vraie app iPhone : onglets, grands titres, feuilles qui montent du bas
+   PICTURE: le téléphone lui-même, viseur de scan et grille d'appareils
+   COLOUR/TYPE: gris système iOS, orange signal Boomer, vert/rouge pour l'issue ; police système
+   LAYOUT: cadre de téléphone centré sur ordinateur, plein écran sur mobile */
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--card2:light-dark(#e9e9ee,#2c2c2e);--ink:light-dark(#111,#f5f5f7);--mute:light-dark(#6c6c72,#98989f);--sep:light-dark(#d8d8de,#38383a);--acc:#ff5a36;--ok:#34c759;--ko:#ff3b30;--warn:#ff9f0a;--page:light-dark(#dcdad6,#121214)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--page);color:var(--ink);font:17px/1.4 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.stage{min-height:100vh;display:grid;place-items:center;padding:24px 12px}
+.ip{width:390px;height:820px;max-height:calc(100vh - 32px);min-height:640px;background:var(--bg);border-radius:54px;border:12px solid #1b1b1d;box-shadow:0 0 0 2px #3a3a3e,0 40px 80px -30px #000a;position:relative;overflow:clip;display:flex;flex-direction:column}
+.sb{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-weight:600;font-size:15px}
+.island{width:118px;height:34px;background:#000;border-radius:20px;position:absolute;top:10px;left:50%;transform:translateX(-50%)}
+.view{flex:1;overflow-y:auto;padding:4px 18px 24px;display:none}.view.on{display:block}
+.lt{font-size:34px;font-weight:700;margin:6px 0 4px;letter-spacing:-.4px}
+.sub{color:var(--mute);margin:0 0 16px;font-size:15px}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--sep);background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);padding:6px 6px 22px}
+.tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);min-height:50px;justify-content:center}
+.tab svg{width:27px;height:27px}.tab.on{color:var(--acc)}
+.demo{font-size:12px;color:var(--mute);margin:8px 0}
+@media(max-width:500px){.stage{padding:0;display:block}.ip{width:100%;height:100vh;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none}.island{display:none}}
+</style>
+<div class="stage"><div class="ip" id="ip">
+<div class="island"></div>
+<div class="sb"><span id="clock">9:41</span><span>●●● ▮</span></div>
+
+<style>
+.vf{position:relative;height:300px;border-radius:26px;background:radial-gradient(120% 90% at 50% 40%,#2a2d33,#0c0d10);overflow:hidden;display:grid;place-items:center;transition:.2s}
+.vf.over{box-shadow:0 0 0 4px var(--acc)}
+.vf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85}
+.corner{position:absolute;width:44px;height:44px;border:4px solid #fff;opacity:.9}
+.c1{top:26px;left:26px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}.c2{top:26px;right:26px;border-left:0;border-bottom:0;border-radius:0 12px 0 0}.c3{bottom:26px;left:26px;border-right:0;border-top:0;border-radius:0 0 0 12px}.c4{bottom:26px;right:26px;border-left:0;border-top:0;border-radius:0 0 12px 0}
+.line{position:absolute;left:30px;right:30px;height:3px;background:var(--acc);box-shadow:0 0 16px var(--acc);top:40px;animation:scan 2.2s ease-in-out infinite alternate}
+.vf.busy .line{animation-duration:.5s}
+@keyframes scan{to{top:256px}}
+.vtxt{position:relative;color:#fff;text-align:center;font-weight:600;padding:0 50px;text-shadow:0 1px 6px #000}
+.big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:16px;font-weight:700;font-size:18px;margin-top:14px}
+.b-acc{background:var(--acc);color:#fff}.b-card{background:var(--card);border:1px solid var(--sep)}
+.car{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 10px;margin:0 -18px;padding-inline:18px}
+.smp{flex:none;width:176px;height:112px;scroll-snap-align:start;border-radius:14px;padding:10px 12px;font-size:13px;line-height:1.3;touch-action:none;user-select:none;text-align:left;box-shadow:0 2px 8px #0002;position:relative}
+.smp.dragging{opacity:.3}
+.ghost{position:fixed;z-index:99;pointer-events:none;transform:translate(-50%,-50%) scale(1.04) rotate(-3deg);box-shadow:0 20px 40px #0006}
+.h3{font-size:20px;font-weight:700;margin:22px 0 8px}
+.b-voice{background:var(--ink);color:var(--bg)}
+.b-voice.rec{background:var(--ko);color:#fff;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px color-mix(in srgb,var(--ko) 30%,transparent)}}
+#voice textarea{font:inherit;font-size:17px;width:100%;min-height:92px;border:0;border-radius:14px;background:var(--card2);color:var(--ink);padding:12px 14px;resize:vertical;margin-top:12px}
+.vst{font-size:13px;color:var(--mute);margin:6px 0 0}
+.manual{display:flex;gap:8px;margin-top:10px}.manual input{flex:1}
+input[type=search],input[type=text]{font:inherit;font-size:17px;min-height:48px;padding:10px 14px;border-radius:14px;border:0;background:var(--card2);color:var(--ink);width:100%}
+</style>
+<section class="view on" id="v-scan" aria-label="Scanner">
+<h1 class="lt">Signaler</h1>
+<p class="sub">Montrez le message ou dites ce qui ne va pas.</p>
+<div class="vf" id="vf"><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span><span class="line"></span><p class="vtxt" id="vtxt">Glissez un message d'exemple ici<br>ou ouvrez l'appareil photo</p></div>
+<label class="big b-acc" for="cam"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ouvrir l'appareil photo</label>
+<input id="cam" type="file" accept="image/*" capture="environment" hidden>
+<button class="big b-voice" id="mic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micl">Expliquer à la voix</span></button>
+<div id="voice" hidden><textarea id="vtx" placeholder="Ex. : ma souris ne marche plus, je n'ai pas de son…" aria-label="Votre problème en mots"></textarea><p class="vst" id="vst" aria-live="polite"></p><button class="big b-acc" id="vgo" style="margin-top:8px">Trouver la solution</button></div>
+<div id="ocr" hidden><p class="demo">Lecture automatique indisponible dans cette maquette : tapez le texte que vous voyez.</p><div class="manual"><input type="text" id="ocrt" placeholder="ex. Pas de signal"><button class="b-acc" style="border-radius:14px;padding:0 18px;font-weight:700" id="ocrb">OK</button></div></div>
+<h2 class="h3">Messages d'exemple</h2>
+<p class="demo">Démo : glissez une carte dans le viseur, ou touchez-la.</p>
+<div class="car" id="car"></div>
+</section>
+
+<style>
+.srch{position:relative;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tile{background:var(--card);border-radius:20px;aspect-ratio:1/1.02;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:6px;touch-action:none;user-select:none;box-shadow:0 1px 0 var(--sep);transition:transform .12s}
+.tile:active{transform:scale(.96)}
+.tile svg{width:50px;height:50px}
+.tile span{font-size:13px;font-weight:600;text-align:center;line-height:1.15}
+.tile.dragging{opacity:.3}
+.dock{position:sticky;bottom:0;margin-top:16px;border-radius:22px;border:2.5px dashed var(--sep);background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);min-height:84px;display:flex;align-items:center;gap:14px;padding:12px 16px;transition:.15s}
+.dock.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+.bdot{width:52px;height:52px;flex:none;border-radius:16px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800;font-size:26px}
+.dock b{display:block}.dock small{color:var(--mute);font-size:14px}
+.res{display:flex;flex-direction:column;background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:12px}
+</style>
+<section class="view" id="v-app" aria-label="Appareils">
+<h1 class="lt">Appareils</h1>
+<p class="sub">Glissez l'appareil en panne sur Boomer.</p>
+<div class="srch"><input type="search" id="q" placeholder="Rechercher : écran noir, QWERTY…" autocomplete="off" aria-label="Rechercher un problème"></div>
+<div id="qres"></div>
+<div class="grid" id="grid"></div>
+<div class="dock" id="dock"><span class="bdot">B</span><span><b>Déposez ici</b><small>ou touchez simplement un appareil</small></span></div>
+</section>
+
+<style>
+.kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.kpi div{background:var(--card);border-radius:16px;padding:12px}
+.kpi b{display:block;font-size:28px;line-height:1.1}.kpi span{font-size:13px;color:var(--mute)}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:var(--card2);border-radius:11px;padding:3px;margin-bottom:12px}
+.seg button{min-height:36px;border-radius:9px;font-size:14px;font-weight:600}.seg button.on{background:var(--card);box-shadow:0 1px 4px #0002}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 14px;min-height:64px;border-bottom:1px solid var(--sep)}
+.row:last-child{border-bottom:0}
+.row svg{width:36px;height:36px;flex:none}
+.row .tx{flex:1;font-size:15px;line-height:1.3}.row small{display:block;color:var(--mute);font-size:13px}
+.pill{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;white-space:nowrap;color:#fff}
+.p-ok{background:var(--ok)}.p-ko{background:var(--ko)}
+.empty{text-align:center;color:var(--mute);padding:36px 12px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+<section class="view" id="v-reg" aria-label="Registre">
+<h1 class="lt">Registre</h1>
+<p class="sub">Tous les incidents traités sur ce téléphone.</p>
+<div class="res" style="padding:12px 14px;gap:8px"><label style="font-size:14px;color:var(--mute)">Unité<input type="text" id="unite" placeholder="ex. 2e compagnie" autocomplete="off"></label><label style="font-size:14px;color:var(--mute)">Poste<input type="text" id="poste" placeholder="ex. Bureau 104 – PC 3" autocomplete="off"></label><small style="color:var(--mute);font-size:12px">Saisis une fois, ajoutés à chaque incident et au CSV.</small></div>
+<div class="kpi" id="kpi"></div>
+<div class="seg" role="tablist"><button class="on" data-f="all">Tous</button><button data-f="ok">Résolus</button><button data-f="ko">Transmis</button></div>
+<div class="res" id="reg"></div>
+<div class="acts"><button class="big b-card" id="csv" style="margin:0;font-size:16px">Copier (CSV)</button><button class="big b-card" id="clr" style="margin:0;font-size:16px;color:var(--ko)">Vider</button></div>
+<p class="demo" id="msg" aria-live="polite"></p>
+</section>
+
+<style>
+.shade{position:absolute;inset:0;background:#0006;opacity:0;pointer-events:none;transition:.25s;z-index:20}
+.shade.on{opacity:1;pointer-events:auto}
+.sheet{position:absolute;left:0;right:0;bottom:0;max-height:92%;background:var(--bg);border-radius:24px 24px 0 0;transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:21;display:flex;flex-direction:column}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--sep);margin:8px auto 4px;flex:none}
+.sbody{overflow-y:auto;padding:6px 18px 18px}
+.shd{display:flex;gap:12px;align-items:flex-start;margin:6px 0 12px}.shd svg{width:46px;height:46px;flex:none}
+.shd h2{font-size:21px;line-height:1.2;margin:0}.shd p{margin:4px 0 0;color:var(--mute);font-size:14px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;margin-top:6px}
+.bg-op{background:color-mix(in srgb,var(--ok) 20%,transparent);color:light-dark(#1d7a39,var(--ok))}.bg-admin{background:color-mix(in srgb,var(--warn) 22%,transparent);color:light-dark(#9a5a00,var(--warn))}.bg-esc{background:color-mix(in srgb,var(--ko) 18%,transparent);color:light-dark(#c0251c,var(--ko))}
+.steps{list-style:none;margin:0;padding:0;background:var(--card);border-radius:16px;overflow:hidden;counter-reset:s}
+.steps li{counter-increment:s;border-bottom:1px solid var(--sep)}.steps li:last-child{border:0}
+.steps label{display:flex;gap:12px;align-items:flex-start;padding:13px 14px;min-height:54px;cursor:pointer}
+.steps input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ok)}
+.steps span::before{content:counter(s) ". ";font-weight:700;color:var(--acc)}
+kbd{font:600 14px ui-monospace,Consolas,monospace;background:var(--card2);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.slide{position:relative;height:68px;border-radius:34px;margin-top:18px;background:linear-gradient(90deg,color-mix(in srgb,var(--ko) 22%,var(--card)) 0 50%,color-mix(in srgb,var(--ok) 22%,var(--card)) 50%);display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-weight:700;font-size:15px;touch-action:none;user-select:none}
+.slide .l{color:light-dark(#c0251c,var(--ko))}.slide .r{color:light-dark(#1d7a39,var(--ok))}
+.knob{position:absolute;top:6px;left:calc(50% - 28px);width:56px;height:56px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800;font-size:24px;box-shadow:0 4px 12px #0004;cursor:grab;transition:left .2s}
+.slide.drag .knob{transition:none}
+.or{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.or button{min-height:50px;border-radius:14px;font-weight:700}
+.src{font-size:12px;color:var(--mute);margin:12px 0 0}
+pre.tk{white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;background:var(--card);border-radius:14px;padding:14px;margin:0}
+.ok-big{text-align:center;padding:24px 0 8px}.ok-big b{display:block;font-size:64px;line-height:1;color:var(--ok)}
+</style>
+<div class="shade" id="shade"></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Fiche Boomer"><div class="grab"></div><div class="sbody" id="sbody"></div></div>
+
+<nav class="tabs" aria-label="Onglets">
+<button class="tab on" data-v="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M4 12h16"/></svg>Signaler</button>
+<button class="tab" data-v="app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Appareils</button>
+<button class="tab" data-v="reg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Registre</button>
+</nav>
+</div></div>
+
+<script>
+{
+const I={
+ecran:'<rect x="6" y="8" width="52" height="34" rx="4" fill="#2b2e36"/><rect x="10" y="12" width="44" height="26" rx="2" fill="#7cc6f2"/><path d="M10 12h44L10 30z" fill="#fff" opacity=".25"/><rect x="27" y="42" width="10" height="8" fill="#555a64"/><rect x="18" y="50" width="28" height="5" rx="2" fill="#2b2e36"/>',
+proj:'<rect x="6" y="22" width="52" height="24" rx="6" fill="#c9c6c0"/><rect x="6" y="40" width="52" height="6" rx="3" fill="#a5a29c"/><circle cx="22" cy="34" r="8" fill="#2b2e36"/><circle cx="22" cy="34" r="4" fill="#7cc6f2"/><path d="M30 30l26-14v6L30 34z" fill="#ffd84d" opacity=".7"/>',
+clavier:'<rect x="4" y="18" width="56" height="28" rx="5" fill="#2b2e36"/><g fill="#e9e7e3"><rect x="9" y="23" width="6" height="5" rx="1"/><rect x="17" y="23" width="6" height="5" rx="1"/><rect x="25" y="23" width="6" height="5" rx="1"/><rect x="33" y="23" width="6" height="5" rx="1"/><rect x="41" y="23" width="6" height="5" rx="1"/><rect x="49" y="23" width="6" height="5" rx="1"/><rect x="9" y="30" width="6" height="5" rx="1"/><rect x="17" y="30" width="6" height="5" rx="1"/><rect x="25" y="30" width="6" height="5" rx="1"/><rect x="33" y="30" width="6" height="5" rx="1"/><rect x="41" y="30" width="14" height="5" rx="1"/><rect x="17" y="37" width="30" height="5" rx="1"/></g>',
+souris:'<path d="M32 6c-10 0-16 8-16 18v14c0 11 7 20 16 20s16-9 16-20V24C48 14 42 6 32 6z" fill="#2b2e36"/><path d="M32 6v18H16C16 14 22 6 32 6z" fill="#4a4e58"/><rect x="30" y="12" width="4" height="9" rx="2" fill="#ff5a36"/>',
+casque:'<path d="M12 36V30a20 20 0 0 1 40 0v6" stroke="#6b6f78" stroke-width="5" fill="none"/><rect x="8" y="34" width="12" height="20" rx="5" fill="#ff5a36"/><rect x="44" y="34" width="12" height="20" rx="5" fill="#ff5a36"/><path d="M20 48q6 8 14 6" stroke="#6b6f78" stroke-width="3" fill="none"/>',
+camera:'<rect x="10" y="16" width="44" height="28" rx="14" fill="#2b2e36"/><circle cx="32" cy="30" r="9" fill="#111"/><circle cx="32" cy="30" r="5" fill="#7cc6f2"/><circle cx="46" cy="24" r="2" fill="#34c759"/><rect x="26" y="44" width="12" height="10" rx="2" fill="#555a64"/>',
+reseau:'<rect x="14" y="8" width="36" height="40" rx="4" fill="#c9c6c0"/><rect x="22" y="18" width="20" height="16" rx="2" fill="#2b2e36"/><rect x="26" y="34" width="12" height="5" fill="#2b2e36"/><path d="M32 48v10" stroke="#3a7bd5" stroke-width="5"/>',
+imprimante:'<rect x="16" y="8" width="32" height="16" fill="#fff" stroke="#b9b6b0"/><rect x="6" y="22" width="52" height="24" rx="5" fill="#2b2e36"/><rect x="16" y="38" width="32" height="18" fill="#fff" stroke="#b9b6b0"/><path d="M21 44h22M21 49h16" stroke="#9a978f" stroke-width="2"/><circle cx="50" cy="29" r="2.5" fill="#ff9f0a"/>',
+outlook:'<rect x="8" y="14" width="48" height="36" rx="5" fill="#1b6ec2"/><path d="M8 18l24 18 24-18" stroke="#fff" stroke-width="3" fill="none"/>',
+session:'<rect x="14" y="28" width="36" height="28" rx="5" fill="#2b2e36"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" stroke="#8e8b85" stroke-width="5" fill="none"/><circle cx="32" cy="40" r="4" fill="#ff5a36"/><rect x="30.5" y="42" width="3" height="7" fill="#ff5a36"/>',
+station:'<rect x="6" y="38" width="52" height="12" rx="4" fill="#2b2e36"/><path d="M12 38l6-26h28l6 26z" fill="#b9b6b0"/><path d="M15 36l5-21h24l5 21z" fill="#7cc6f2"/>',
+alim:'<path d="M24 8v14M40 8v14" stroke="#8e8b85" stroke-width="5" stroke-linecap="round"/><rect x="16" y="20" width="32" height="20" rx="5" fill="#2b2e36"/><path d="M32 40v16" stroke="#2b2e36" stroke-width="5"/><path d="M34 24l-6 9h6l-3 7" stroke="#ffd84d" stroke-width="2.5" fill="none" stroke-linejoin="round"/>',
+pc:'<rect x="18" y="6" width="28" height="52" rx="4" fill="#2b2e36"/><circle cx="32" cy="16" r="4" fill="none" stroke="#34c759" stroke-width="2"/><path d="M24 30h16M24 36h16M24 42h16" stroke="#4a4e58" stroke-width="2"/>'};
+const svg=k=>`<svg viewBox="0 0 64 64" aria-hidden="true">${I[k]||I.pc}</svg>`;
+const EQ=[["ecran","Écran"],["clavier","Clavier"],["souris","Souris"],["casque","Casque, son"],["camera","Caméra, réunion"],["proj","Projecteur"],["reseau","Réseau"],["imprimante","Imprimante"],["outlook","Outlook"],["session","Mot de passe"],["station","Station"],["alim","Alimentation"],["pc","PC lent, figé"]];
+
+// [n°, appareils, symptôme, cause, résolution, sourcé, mots-clés lus à l'écran, étapes...]
+const D=[
+[1,"ecran","Écran noir « Pas de signal »","Câble vidéo ou mauvaise source","op",1,"pas de signal|no signal|aucun signal",["Vérifiez que l'unité centrale est allumée."],["Renfoncez le câble vidéo aux deux bouts."],["Bouton <kbd>Input</kbd> de l'écran : choisissez HDMI ou DisplayPort."]],
+[2,"ecran","L'écran ne s'allume pas","Écran éteint ou alimentation","op",1,"",["Appuyez sur le bouton marche de l'écran."],["Vérifiez la prise et la multiprise."]],
+[3,"ecran","Écran à l'envers ou de côté","<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+flèche par erreur","op",1,"",["Appuyez sur <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>↑</kbd>."],["Sinon : clic droit bureau > Paramètres d'affichage > Orientation : Paysage."]],
+[4,"ecran proj","Mes deux écrans affichent la même chose","Mode Dupliquer","op",1,"",["Appuyez sur <kbd>Win</kbd>+<kbd>P</kbd>."],["Choisissez « Étendre »."]],
+[5,"ecran","Le deuxième écran reste noir","Mode Écran du PC uniquement","op",1,"",["<kbd>Win</kbd>+<kbd>P</kbd> > « Étendre »."],["Vérifiez le câble et la source de l'écran."]],
+[6,"ecran proj","Mon écran est noir, seul le projecteur affiche","Mode Deuxième écran uniquement","op",1,"",["<kbd>Win</kbd>+<kbd>P</kbd> > « Dupliquer »."]],
+[7,"proj","Afficher mon écran au vidéoprojecteur","Besoin d'usage","op",1,"",["Branchez le câble HDMI de la salle."],["Allumez le projecteur, source HDMI."],["<kbd>Win</kbd>+<kbd>P</kbd> > « Dupliquer »."]],
+[8,"ecran","Logiciel ouvert mais fenêtre invisible","Fenêtre sur un écran débranché","op",1,"",["Cliquez l'icône dans la barre des tâches."],["<kbd>Win</kbd>+<kbd>←</kbd> ou <kbd>Win</kbd>+<kbd>→</kbd>."]],
+[9,"ecran","Tout est énorme ou minuscule","Zoom par erreur","op",0,"",["Navigateur : <kbd>Ctrl</kbd>+<kbd>0</kbd>."],["Office : zoom à 100 % en bas à droite."]],
+[11,"ecran","Une zone agrandie suit la souris","Loupe activée","op",0,"loupe",["Appuyez sur <kbd>Win</kbd>+<kbd>Échap</kbd>."]],
+[51,"ecran alim","Garder l'écran allumé plus longtemps","Délai d'extinction court","op",1,"",["<kbd>Win</kbd>+<kbd>I</kbd> > Système > Alimentation et batterie > Écran et veille."],["Allongez « éteindre mon écran après »."],["Grisé ? Réglage imposé : signalez-le."]],
+[14,"clavier session","Mon clavier écrit Q au lieu de A","Passage en QWERTY","op",1,"qwerty|eng|en-us",["<kbd>Alt</kbd> gauche+<kbd>Maj</kbd>."],["Ou <kbd>Win</kbd>+<kbd>Espace</kbd> jusqu'à lire FRA."]],
+[15,"clavier","Message « touches rémanentes »","<kbd>Maj</kbd> pressée 5 fois","op",1,"touches remanentes",["Répondez Non au message."],["Ou Paramètres > Accessibilité > Clavier : désactivez."]],
+[16,"clavier","Clavier qui ignore des frappes (désactivé)","Touches filtres","op",1,"touches filtres",["Maintenez <kbd>Maj</kbd> droite 8 secondes."],["Ou Accessibilité > Clavier : Touches filtres désactivées."]],
+[17,"clavier session","Le pavé numérique n'écrit pas de chiffres","Verr Num désactivé","op",0,"",["Appuyez sur <kbd>Verr Num</kbd>."]],
+[18,"clavier session","Tout s'écrit en majuscules","Verr Maj activé","op",0,"verrouillage majuscule|verr maj",["Appuyez sur <kbd>Verr Maj</kbd>."]],
+[20,"clavier","Le clavier ne marche plus (débranché ?)","Câble, port ou piles","op",1,"",["Rebranchez le câble."],["Essayez un autre port USB."],["Sans fil : changez les piles."]],
+[22,"souris","Ma souris ne bouge plus (débranchée ?)","Câble ou port","op",1,"",["Rebranchez la souris."],["Essayez un autre port USB."],["Redémarrez."]],
+[23,"souris","Souris sans fil inactive","Piles ou récepteur","op",0,"",["Interrupteur sous la souris sur ON."],["Changez les piles."],["Récepteur USB bien branché."]],
+[24,"souris","Le pavé tactile ne marche plus","Désactivé par une touche","op",1,"",["<kbd>Fn</kbd> + touche pavé tactile."],["Sinon <kbd>Win</kbd>, tapez « pavé tactile » : Activé."]],
+[26,"station ecran clavier souris","Station d'accueil : rien ne marche","Portable mal enclenché","op",1,"",["Retirez le portable."],["Station alimentée ? (voyant)"],["Réenclenchez, attendez 30 s."]],
+[27,"casque","Je n'ai pas de son","Mauvaise sortie ou muet","op",1,"",["Icône haut-parleur en bas à droite."],["Choisissez la bonne sortie."],["Vérifiez que le son n'est pas coupé."]],
+[56,"casque","Casque USB branché, rien ne passe","Casque non sélectionné","op",1,"",["Autre port USB."],["Paramètres > Son : casque en Sortie et en Entrée."]],
+[29,"casque camera","On ne m'entend pas en réunion","Micro coupé ou mauvaise entrée","op",1,"",["Bouton muet du casque et du logiciel."],["Paramètres > Son > Entrée : bon micro."]],
+[30,"camera","Caméra : image noire","Volet fermé ou caméra coupée","op",0,"",["Ouvrez le volet de la caméra."],["Paramètres > Confidentialité > Caméra."]],
+[31,"camera proj","Partager mon écran en réunion","Fonction méconnue","op",0,"",["Bouton « Partager » de la réunion."],["Choisissez l'écran ou la fenêtre."]],
+[32,"reseau session","« Aucun serveur d'ouverture de session »","Câble réseau débranché","op",1,"aucun serveur d'ouverture de session|serveur d'ouverture de session",["Câble réseau au PC et à la prise murale."],["Redémarrez le PC."]],
+[33,"reseau","Pas de réseau, globe barré","Câble réseau débranché","op",1,"pas d'acces|aucun reseau|non connecte",["Vérifiez le câble réseau."],["Redémarrez le PC."]],
+[34,"reseau","Plus de Wi-Fi, icône avion","Mode avion","op",1,"mode avion",["Panneau en bas à droite : Mode avion désactivé."]],
+[37,"imprimante","Impression partie sur la mauvaise imprimante","Imprimante par défaut gérée par Windows","op",1,"",["Paramètres > Imprimantes et scanners."],["Désactivez « Laisser Windows gérer… »."],["Définissez la bonne par défaut."]],
+[38,"imprimante","Impressions bloquées","File d'attente bloquée","admin",1,"",["Ouvrez la file d'attente."],["Annulez tous les documents."],["Toujours bloqué : technicien."]],
+[39,"imprimante","Imprimante « hors ligne »","Éteinte ou déconnectée","op",1,"hors ligne|offline",["Vérifiez allumage et câble."],["Éteignez 60 s, rallumez."]],
+[40,"imprimante","Voyant orange, rien ne sort","Papier, bourrage, toner","op",1,"bourrage|papier|toner",["Lisez l'écran de l'imprimante."],["Papier, feuille coincée ou toner vide."]],
+[52,"outlook","Outlook : « Travail hors connexion »","Mode hors connexion","op",1,"travail hors connexion|travailler hors connexion|deconnecte",["Onglet Envoyer/Recevoir."],["Cliquez « Travailler hors connexion » pour l'enlever."]],
+[53,"outlook","Je ne vois plus le contenu des mails","Volet de lecture désactivé","op",1,"",["Affichage > Volet de lecture > À droite."]],
+[54,"outlook","La liste des dossiers a disparu","Volet des dossiers réduit","op",1,"",["Affichage > Volet des dossiers > Normal."]],
+[55,"outlook","Boîte aux lettres pleine","Quota atteint","op",1,"boite aux lettres est pleine|boite pleine|quota",["Supprimez les gros messages."],["Videz Éléments supprimés."],["Persiste : signalez-le."]],
+[41,"session","Mot de passe oublié","Non réparable sur le poste","esc",1,"",["Vérifiez Verr Maj, FRA, Verr Num."],["Sinon : procédure officielle."]],
+[42,"session","Mot de passe refusé alors qu'il est bon","Verr Maj, QWERTY, Verr Num","op",0,"mot de passe est incorrect|mot de passe incorrect",["Voyant Verr Maj éteint ?"],["FRA en bas de l'écran ?"],["Touchez l'œil pour voir ce que vous tapez."]],
+[43,"session","Compte verrouillé","Trop d'essais","esc",1,"compte est verrouille|compte a ete verrouille|compte verrouille",["Attendez le délai s'il existe."],["Sinon : fiche technicien."]],
+[44,"session","Écran « verrouillé »","Verrouillage ou veille","op",0,"verrouille",["<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Suppr</kbd> puis mot de passe."]],
+[45,"session","Changer mon mot de passe","Mot de passe expiré","op",0,"mot de passe a expire|devez changer",["Suivez l'invite à l'écran."]],
+[46,"alim pc","Le PC ne s'allume pas","Prise ou multiprise","op",1,"",["Prise et multiprise."],["Autre prise."],["Interrupteur arrière."]],
+[47,"alim station","Portable : ne démarre ou ne charge pas","Chargeur ou batterie","op",1,"",["Chargeur branché directement."],["Bouton marche 30 s, relâchez."],["Rallumez."]],
+[48,"pc outlook","Logiciel figé","Ne répond plus","op",1,"ne repond pas|ne repond plus",["Attendez une minute."],["<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Échap</kbd> > Fin de tâche."]],
+[49,"pc","PC très lent","Trop d'applis, pas redémarré","op",1,"",["Fermez les logiciels inutiles."],["Redémarrez."]],
+[50,"pc","Écran bleu","Plantage système","esc",1,"votre pc a rencontre un probleme|code d'arret|stop code",["Photographiez le code affiché."],["Redémarrez."],["Signalez-le."]]
+].map(r=>({n:r[0],eq:r[1].split(" "),t:r[2],c:r[3],r:r[4],s:r[5],k:r[6]?r[6].split("|"):[],st:r.slice(7).map(x=>x[0])}));
+
+// cartes de démonstration du scanner
+const SMP=[
+{txt:"Pas de signal",h:'<div style="background:#111;color:#fff;height:100%;border-radius:10px;display:grid;place-items:center;font-size:16px;font-weight:600">Pas de signal<br><small style="opacity:.6">HDMI 1</small></div>',bg:"#333"},
+{txt:"Travail hors connexion",h:'<div style="color:#222">Outlook<div style="position:absolute;left:0;right:0;bottom:0;background:#1b6ec2;color:#fff;padding:6px 10px;border-radius:0 0 14px 14px">Travail hors connexion</div></div>',bg:"#f3f3f3"},
+{txt:"Aucun serveur d'ouverture de session n'est actuellement disponible",h:'<div style="color:#fff">Aucun serveur d\'ouverture de session n\'est actuellement disponible pour traiter la demande.</div>',bg:"#0b3a76"},
+{txt:"Voulez-vous activer les touches rémanentes ?",h:'<div style="color:#222"><b>Touches rémanentes</b><br>Voulez-vous activer les touches rémanentes ?<div style="margin-top:6px"><span style="background:#0067c0;color:#fff;padding:2px 10px;border-radius:4px">Oui</span> <span style="border:1px solid #999;padding:2px 10px;border-radius:4px">Non</span></div></div>',bg:"#fff"},
+{txt:"Votre PC a rencontré un problème",h:'<div style="color:#fff"><div style="font-size:28px;line-height:1">:(</div>Votre PC a rencontré un problème et doit redémarrer.</div>',bg:"#0078d7"},
+{txt:"Imprimante hors ligne",h:'<div style="color:#222">Imprimante couloir<br><b style="color:#c0251c">Hors ligne</b></div>',bg:"#fff"}];
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const strip=h=>h.replace(/<[^>]+>/g,"");
+const norm=s=>strip(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[’']/g,"'");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ic=d=>d.eq.find(e=>I[e])||"pc";
+let REG=[];try{REG=JSON.parse(localStorage.getItem("boomer-reg"))||[]}catch(e){}
+const save=()=>{try{localStorage.setItem("boomer-reg",JSON.stringify(REG))}catch(e){}};
+let ID={unite:"",poste:""};try{ID=JSON.parse(localStorage.getItem("boomer-id"))||ID}catch(e){}
+const saveID=()=>{try{localStorage.setItem("boomer-id",JSON.stringify(ID))}catch(e){}};
+
+// horloge + onglets
+const tick=()=>$("#clock").textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});tick();setInterval(tick,30000);
+const go=v=>{$$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v));$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));if(v==="reg")reg()};
+$$(".tab").forEach(t=>t.onclick=()=>go(t.dataset.v));
+
+// identification d'un texte lu ou dit
+const SYN={souris:"souris",pave:"souris",clavier:"clavier",touche:"clavier",ecran:"ecran",moniteur:"ecran",affich:"ecran",son:"casque",casque:"casque",micro:"casque",entend:"casque",haut:"casque",camera:"camera",webcam:"camera",reunion:"camera",visio:"camera",partag:"camera",projecteur:"proj",videoprojecteur:"proj",reseau:"reseau",internet:"reseau",wifi:"reseau",lecteur:"reseau",imprim:"imprimante",impression:"imprimante",papier:"imprimante",mail:"outlook",courriel:"outlook",messagerie:"outlook",outlook:"outlook",passe:"session",session:"session",connect:"session",verrouill:"session",station:"station",allum:"alim",charg:"alim",batterie:"alim",lent:"pc",bloqu:"pc",fige:"pc",plant:"pc"};
+function rank(text){const t=norm(text);let best=null,sc=0;
+ D.forEach(d=>d.k.forEach(k=>{if(t.includes(k)&&k.length>sc){sc=k.length;best=d}}));
+ if(best)return{sure:true,list:[best]};
+ const w=t.split(/[^a-z0-9]+/).filter(x=>x.length>3).map(x=>x.slice(0,6));
+ const eqs=new Set(Object.keys(SYN).filter(k=>t.includes(k)).map(k=>SYN[k]));
+ const L=D.map(d=>{const hs=norm(d.t+" "+d.c);let s=w.filter(x=>hs.includes(x)).length;if(d.eq.some(e=>eqs.has(e)))s+=2;return{d,s}}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+ return{sure:false,list:L.slice(0,6).map(x=>x.d)}}
+// --- feuille iOS
+const sh=$("#sheet"),sd=$("#shade"),sb=$("#sbody");
+const openSheet=h=>{sb.innerHTML=h;sh.classList.add("on");sd.classList.add("on");sb.scrollTop=0};
+const closeSheet=()=>{sh.classList.remove("on");sd.classList.remove("on")};
+sd.onclick=closeSheet;document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheet()});
+
+function listSheet(title,items,mode="manuel"){openSheet(`<h2 class="lt" style="font-size:26px">${esc(title)}</h2><p class="sub">Que se passe-t-il ?</p><div class="res">${items.map(d=>`<button class="row" data-n="${d.n}">${svg(ic(d))}<span class="tx">${d.t}<small>${d.c}</small></span>›</button>`).join("")||'<p class="empty">Rien trouvé.</p>'}</div>`);
+ sb.querySelectorAll(".row").forEach(b=>b.onclick=()=>fiche(D.find(d=>d.n==b.dataset.n),mode))}
+
+const BD={op:["bg-op","Vous pouvez le régler seul"],admin:["bg-admin","Un technicien peut être nécessaire"],esc:["bg-esc","Service informatique requis"]};
+function fiche(d,mode){const[bc,bl]=BD[d.r];
+ openSheet(`<div class="shd">${svg(ic(d))}<div><h2>${d.t}</h2><p>Cause probable : ${d.c}</p><span class="badge ${bc}">${bl}</span></div></div>
+ <ol class="steps">${d.st.map((s,i)=>`<li><label><input type="checkbox" data-i="${i}"><span>${s}</span></label></li>`).join("")}</ol>
+ <div class="slide" id="sl" aria-hidden="true"><span class="l">← Pas résolu</span><span class="r">Résolu →</span><span class="knob" id="kn">B</span></div>
+ <div class="or"><button style="background:var(--ko);color:#fff" id="ko">Pas résolu</button><button style="background:var(--ok);color:#fff" id="ok">Résolu</button></div>
+ <p class="src">Fiche n°${d.n} · ${d.s?"source vérifiée":"à valider sur vos postes"} · identifiée par ${mode}. Glissez la pastille B ou touchez un bouton.</p>`);
+ const fin=ok=>{const tried=$$("#sbody .steps input:checked").map(c=>strip(d.st[c.dataset.i]));
+  const e={id:Date.now(),ts:new Date().toISOString(),unite:ID.unite,poste:ID.poste,n:d.n,t:strip(d.t),eq:ic(d),mode,ok,tried};REG.unshift(e);save();ok?done():ticket(e)};
+ $("#ok").onclick=()=>fin(true);$("#ko").onclick=()=>fin(false);
+ // curseur à glisser
+ const sl=$("#sl"),kn=$("#kn");let dx=null;
+ kn.addEventListener("pointerdown",e=>{dx=e.clientX;sl.classList.add("drag");kn.setPointerCapture(e.pointerId)});
+ kn.addEventListener("pointermove",e=>{if(dx===null)return;const W=sl.clientWidth,x=Math.max(6,Math.min(W-62,W/2-28+e.clientX-dx));kn.style.left=x+"px"});
+ kn.addEventListener("pointerup",e=>{if(dx===null)return;const W=sl.clientWidth,x=parseFloat(kn.style.left||W/2-28);dx=null;sl.classList.remove("drag");
+  if(x<W*.22)fin(false);else if(x>W*.62)fin(true);else kn.style.left=""});
+}
+function done(){openSheet(`<div class="ok-big"><b>✓</b><h2 class="lt" style="font-size:26px">C'est réglé !</h2><p class="sub">Inscrit au registre. Aucun déplacement de technicien.</p></div><button class="big b-card" id="cl">Terminer</button>`);$("#cl").onclick=closeSheet}
+const tkText=e=>{const d=new Date(e.ts);return `FICHE BOOMER – ${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}
+Problème : ${e.t} (fiche n°${e.n})
+Identifié par : ${e.mode}
+Étapes faites :
+${e.tried.length?e.tried.map(x=>"  ✓ "+x).join("\n"):"  (aucune cochée)"}
+Résultat : ${e.ok?"résolu par l'opérateur":"non résolu – intervention demandée"}
+Unité : ${e.unite||"________"}
+Poste : ${e.poste||"________"}`};
+function ticket(e){openSheet(`<h2 class="lt" style="font-size:26px">On prévient le technicien</h2><p class="sub">Fiche inscrite au registre. Copiez-la pour le support.</p><pre class="tk" id="tk"></pre><button class="big b-acc" id="cp">Copier la fiche</button><button class="big b-card" id="cl" style="margin-top:10px">Fermer</button>`);
+ $("#tk").textContent=tkText(e);$("#cl").onclick=closeSheet;$("#cp").onclick=ev=>copy($("#tk").textContent,ev.currentTarget)}
+async function copy(txt,btn){try{await navigator.clipboard.writeText(txt);btn.textContent="Copié ✓"}catch(x){btn.textContent="Sélectionnez le texte et copiez"}}
+
+// --- glisser-déposer générique (souris, doigt, stylet) avec toucher simple
+function dnd(el,target,onDrop){let s=null;
+ el.addEventListener("pointerdown",e=>{s={x:e.clientX,y:e.clientY,g:null};el.setPointerCapture(e.pointerId)});
+ el.addEventListener("pointermove",e=>{if(!s)return;
+  if(!s.g&&Math.hypot(e.clientX-s.x,e.clientY-s.y)>8){s.g=el.cloneNode(true);s.g.classList.add("ghost");s.g.style.width=el.offsetWidth+"px";s.g.style.height=el.offsetHeight+"px";document.body.appendChild(s.g);el.classList.add("dragging")}
+  if(s.g){s.g.style.left=e.clientX+"px";s.g.style.top=e.clientY+"px";const r=target().getBoundingClientRect();target().classList.toggle("over",e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom)}});
+ const end=()=>{if(!s)return;const g=s.g;s=null;el.classList.remove("dragging");const t=target();
+  if(!g){onDrop();return}g.remove();if(t.classList.contains("over")){t.classList.remove("over");onDrop()}};
+ el.addEventListener("pointerup",end);
+ el.addEventListener("pointercancel",()=>{if(s&&s.g)s.g.remove();el.classList.remove("dragging");target().classList.remove("over");s=null});
+ el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onDrop()}});
+}
+
+// --- onglet Appareils
+$("#grid").innerHTML=EQ.map(([k,l])=>`<button class="tile" data-k="${k}">${svg(k)}<span>${l}</span></button>`).join("");
+$$(".tile").forEach(t=>dnd(t,()=>$("#dock"),()=>{const k=t.dataset.k;listSheet(EQ.find(e=>e[0]===k)[1],D.filter(d=>d.eq.includes(k)))}));
+$("#dock").onclick=()=>listSheet("Tous les problèmes",D);
+$("#q").addEventListener("input",e=>{const v=norm(e.target.value.trim());
+ if(v.length<2){$("#qres").innerHTML="";$("#grid").hidden=false;return}
+ const w=v.split(/\s+/),items=D.filter(d=>w.every(x=>norm(d.t+" "+d.c+" "+d.eq.join(" ")+" "+d.k.join(" ")).includes(x)));
+ $("#grid").hidden=true;
+ $("#qres").innerHTML=`<div class="res">${items.map(d=>`<button class="row" data-n="${d.n}">${svg(ic(d))}<span class="tx">${d.t}<small>${d.c}</small></span>›</button>`).join("")||'<p class="empty">Rien trouvé. Essayez un autre mot.</p>'}</div>`;
+ $$("#qres .row").forEach(b=>b.onclick=()=>fiche(D.find(d=>d.n==b.dataset.n),"recherche"))});
+
+// --- onglet Scanner
+const vf=$("#vf");
+function scan(text,mode="scan"){vf.classList.add("busy");$("#vtxt").textContent="Analyse…";
+ setTimeout(()=>{vf.classList.remove("busy");const r=rank(text);
+  if(r.sure){$("#vtxt").textContent=`Identifié : fiche n°${r.list[0].n}`;fiche(r.list[0],mode)}
+  else if(r.list.length){$("#vtxt").textContent="Plusieurs pistes possibles";listSheet("Vous parlez peut-être de…",r.list,mode)}
+  else{$("#vtxt").textContent="Pas reconnu. Essayez l'onglet Appareils.";}},mode==="voix"?300:1100)}
+$("#car").innerHTML=SMP.map((s,i)=>`<button class="smp" data-i="${i}" style="background:${s.bg}" aria-label="Exemple : ${esc(s.txt)}">${s.h}</button>`).join("");
+$$(".smp").forEach(c=>dnd(c,()=>vf,()=>{const old=vf.querySelector("img");if(old)old.remove();scan(SMP[c.dataset.i].txt)}));
+$("#cam").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const old=vf.querySelector("img");if(old)old.remove();
+ const im=new Image();im.src=URL.createObjectURL(f);im.alt="Photo prise";vf.prepend(im);$("#vtxt").textContent="Photo reçue";$("#ocr").hidden=false;$("#ocrt").focus()});
+const ocrGo=()=>{const v=$("#ocrt").value.trim();if(v)scan(v)};
+$("#ocrb").onclick=ocrGo;$("#ocrt").addEventListener("keydown",e=>{if(e.key==="Enter")ocrGo()});
+
+// --- commande vocale : dictée Claude, sinon reconnaissance vocale du navigateur, sinon micro du clavier
+let dic=null,rec=null,listening=false,base="";
+if(window.claude&&claude.use)claude.use("dictation").then(d=>{dic=d}).catch(()=>{});
+const vtx=$("#vtx"),vst=$("#vst"),mic=$("#mic"),micl=$("#micl");
+const setRec=on=>{listening=on;mic.classList.toggle("rec",on);micl.textContent=on?"J'écoute… touchez pour finir":"Expliquer à la voix";vst.textContent=on?"Parlez normalement, Boomer écrit pour vous.":""};
+const finish=()=>{setRec(false);if(vtx.value.trim())scan(vtx.value.trim(),"voix")};
+if(dic===null){} // résolu plus tard
+mic.onclick=()=>{$("#voice").hidden=false;
+ if(listening){if(dic)dic.stop().catch(()=>{}).then(finish);else if(rec)rec.stop();return}
+ base=vtx.value?vtx.value.trim()+" ":"";
+ if(dic){dic.onPartial(({text})=>{vtx.value=base+text});dic.onFinal(({text})=>{base+=text+" ";vtx.value=base});
+  dic.onState(({state})=>{if(state==="listening")setRec(true);else if(listening)finish()});
+  dic.start().then(()=>setRec(true)).catch(e=>{setRec(false);vst.textContent="Micro refusé ou indisponible : tapez votre problème.";vtx.focus()});return}
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(SR){try{rec=new SR();rec.lang="fr-FR";rec.interimResults=true;rec.continuous=false;
+  rec.onresult=e=>{vtx.value=base+[...e.results].map(r=>r[0].transcript).join(" ")};
+  rec.onend=finish;rec.onerror=()=>{setRec(false);vst.textContent="Micro indisponible : touchez le micro du clavier ou tapez."};
+  rec.start();setRec(true);return}catch(x){}}
+ vtx.focus();vst.textContent="Touchez le micro du clavier pour dicter, puis « Trouver la solution ».";};
+$("#vgo").onclick=()=>{const v=vtx.value.trim();if(v)scan(v,"voix");else vtx.focus()};
+
+// --- onglet Registre
+let F="all";
+["unite","poste"].forEach(k=>{const i=$("#"+k);i.value=ID[k]||"";i.addEventListener("input",()=>{ID[k]=i.value.trim();saveID()})});
+$$(".seg button").forEach(b=>b.onclick=()=>{F=b.dataset.f;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));reg()});
+function reg(){const ok=REG.filter(e=>e.ok).length,ko=REG.length-ok;
+ $("#kpi").innerHTML=`<div><b>${REG.length}</b><span>incidents</span></div><div><b style="color:var(--ok)">${REG.length?Math.round(ok*100/REG.length):0} %</b><span>résolus seul</span></div><div><b style="color:var(--ko)">${ko}</b><span>transmis</span></div>`;
+ const L=REG.filter(e=>F==="all"||(F==="ok")===e.ok);
+ $("#reg").innerHTML=L.length?L.map(e=>{const d=new Date(e.ts);return `<button class="row" data-id="${e.id}">${svg(e.eq)}<span class="tx">${esc(e.t)}<small>${d.toLocaleDateString("fr-FR",{day:"2-digit",month:"short"})} ${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})} · ${esc(e.mode)}</small></span><span class="pill ${e.ok?"p-ok":"p-ko"}">${e.ok?"Résolu":"Transmis"}</span></button>`}).join(""):'<p class="empty">Aucun incident pour l\'instant.<br>Ils s\'inscrivent ici automatiquement.</p>';
+ $$("#reg .row").forEach(b=>b.onclick=()=>ticket(REG.find(e=>e.id==b.dataset.id)))}
+$("#csv").onclick=e=>{const rows=[["date","unite","poste","fiche","probleme","identification","resultat","etapes"]].concat(REG.map(x=>[x.ts,x.unite||"",x.poste||"",x.n,x.t,x.mode,x.ok?"resolu":"transmis",x.tried.join(" / ")]));
+ copy(rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\n"),e.currentTarget)};
+$("#clr").onclick=e=>{const b=e.currentTarget;if(b.dataset.c){REG=[];save();reg();b.textContent="Vider";delete b.dataset.c;$("#msg").textContent="Registre vidé."}else{b.dataset.c=1;b.textContent="Confirmer ?";setTimeout(()=>{b.textContent="Vider";delete b.dataset.c},3000)}};
+}
+</script>
+</body>
+</html>

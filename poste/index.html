@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boomer – assistant de dépannage local</title>
+<meta name="claude:search" content="Prototype d'assistant de dépannage informatique pour postes Windows 11. L'opérateur glisse l'appareil en panne (écran, souris, clavier, casque, imprimante, Outlook…) sur un terminal en forme de téléphone, choisit son symptôme et reçoit une marche à suivre en pop-up, puis indique si le problème est résolu ou non. Sinon, une fiche est préparée pour le technicien.">
+<style>
+/* VOICE: calme, rassurant, phrases courtes, zéro jargon
+   IDEA: un bureau vu de dessus ; on dépose l'objet fautif sur le terminal Boomer
+   PICTURE: le bureau avec ses objets dessinés + le terminal-téléphone
+   COLOUR/TYPE: gris bureau chaud, terminal anthracite, accent orange signal ; police système (réseau fermé)
+   LAYOUT: bureau à gauche, terminal à droite ; empilés sous 760px */
+:root{color-scheme:light dark;--bg:light-dark(#e8e5e0,#16171a);--desk:light-dark(#d9d4cc,#22242a);--ink:light-dark(#1d1f24,#ecebe8);--mute:light-dark(#5d5f66,#a4a6ad);--card:light-dark(#fff,#2a2c33);--line:light-dark(#d6d2cb,#3a3d45);--acc:#ff5a36;--ok:light-dark(#1f8a4c,#4cc684);--ko:light-dark(#c4322b,#ff7b72);--warn:light-dark(#b36b00,#f0a840);--dev:#1d1f24}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:clamp(20px,3vw,40px) max(4vw,16px)}
+header h1{font-size:clamp(30px,4vw,44px);line-height:1.05;margin:0;text-wrap:balance}
+header p{margin:6px 0 0;color:var(--mute);max-width:62ch}
+.main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);gap:clamp(20px,3vw,40px);margin-top:24px;align-items:start}
+.desk{background:var(--desk);border-radius:22px;padding:22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:14px;box-shadow:inset 0 2px 0 light-dark(#fff8,#fff1)}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 8px 10px;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;user-select:none;min-height:118px;box-shadow:0 2px 0 var(--line);transition:transform .15s}
+.tile:hover{transform:translateY(-2px)}
+.tile svg{width:58px;height:58px}
+.tile span{font-size:14px;font-weight:600;text-align:center;line-height:1.2}
+.tile.dragging{opacity:.35}
+.ghost{position:fixed;pointer-events:none;z-index:50;transform:translate(-50%,-50%) rotate(-4deg);box-shadow:0 18px 40px #0005}
+.hint{grid-column:1/-1;margin:0;font-size:14px;color:var(--mute)}
+</style>
+<div class="wrap">
+<header>
+<h1>Boomer, votre dépanneur de poche</h1>
+<p>Glissez l'appareil qui pose problème sur Boomer (ou touchez-le). Boomer vous guide pas à pas, sans attendre le technicien.</p>
+</header>
+<div class="main">
+<section class="desk" id="desk" aria-label="Appareils du poste de travail">
+<p class="hint">Votre poste de travail : choisissez l'appareil concerné.</p>
+</section>
+
+<style>
+.phone{position:sticky;top:16px;justify-self:center;width:min(100%,360px);background:var(--dev);border-radius:44px;padding:14px;box-shadow:0 30px 60px -20px #0007,inset 0 0 0 2px #3a3d45}
+.notch{width:110px;height:22px;background:#0d0e11;border-radius:0 0 14px 14px;margin:-14px auto 0}
+.screen{background:var(--card);border-radius:32px;min-height:600px;padding:18px 18px 20px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.bar{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mute);margin-bottom:10px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--ink);font-size:16px}
+.dot{width:26px;height:26px;border-radius:50%;background:var(--acc);display:grid;place-items:center;color:#fff;font-size:14px;font-weight:800}
+.drop{flex:1;border:2.5px dashed var(--line);border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:10px;color:var(--mute);transition:.15s}
+.drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);color:var(--ink)}
+.drop strong{color:var(--ink);font-size:19px;line-height:1.25}
+.search{margin-top:14px;display:flex;flex-direction:column;gap:6px;font-size:14px}
+.search input{font:inherit;font-size:16px;padding:11px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px}
+.back{background:none;border:0;padding:6px 0;color:var(--acc);font-weight:600;min-height:44px;text-align:left}
+.list{display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:470px;padding-right:2px}
+.sym{text-align:left;border:1px solid var(--line);background:var(--bg);border-radius:14px;padding:11px 13px;min-height:44px;font-size:15px;line-height:1.3}
+.sym:hover{border-color:var(--acc)}
+.sym small{display:block;color:var(--mute);font-size:13px;margin-top:3px}
+.h2{font-size:20px;font-weight:700;margin:0 0 10px;line-height:1.2}
+.big{font-size:52px;line-height:1;font-weight:800;color:var(--ok)}
+.stat{margin-top:auto;font-size:13px;color:var(--mute);text-align:center;padding-top:12px}
+.cta{border:0;border-radius:14px;padding:12px 16px;min-height:48px;font-weight:700;font-size:16px}
+.cta.ok{background:var(--ok);color:#fff}.cta.ko{background:var(--ko);color:#fff}.cta.neutral{background:var(--bg);border:1px solid var(--line)}
+pre.ticket{white-space:pre-wrap;font:13px/1.45 Consolas,ui-monospace,monospace;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;max-height:300px;overflow:auto}
+.col{display:flex;flex-direction:column;gap:10px}
+</style>
+<aside class="phone" aria-label="Terminal Boomer">
+<div class="notch"></div>
+<div class="screen" id="screen" aria-live="polite"></div>
+</aside>
+</div>
+<p style="color:var(--mute);font-size:13px;margin-top:28px">Prototype. Marches à suivre issues de la matrice des 56 incidents (Windows 11, opérateurs sans droits administrateur). Les lignes « à valider » doivent être vérifiées sur vos postes avant déploiement.</p>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:#0008;display:none;align-items:center;justify-content:center;padding:16px;z-index:60}
+.modal.open{display:flex}
+.pop{background:var(--card);color:var(--ink);border-radius:22px;width:min(560px,100%);max-height:92vh;overflow:auto;box-shadow:0 30px 80px #0008;animation:up .2s ease-out}
+@keyframes up{from{transform:translateY(16px);opacity:0}}
+.pophead{padding:20px 22px 14px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:flex-start}
+.pophead svg{width:44px;height:44px;flex:none}
+.pophead h3{margin:0;font-size:20px;line-height:1.25}
+.cause{margin:4px 0 0;color:var(--mute);font-size:14px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;margin-top:8px}
+.b-op{background:color-mix(in srgb,var(--ok) 16%,transparent);color:var(--ok)}
+.b-admin{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.b-esc{background:color-mix(in srgb,var(--ko) 16%,transparent);color:var(--ko)}
+.steps{list-style:none;margin:0;padding:14px 22px;display:flex;flex-direction:column;gap:8px;counter-reset:s}
+.steps label{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--bg);cursor:pointer;min-height:44px}
+.steps input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--ok);flex:none}
+.steps li{counter-increment:s}
+.steps b::before{content:counter(s) ". ";color:var(--acc)}
+.steps b{font-weight:500}
+kbd{font:600 13px Consolas,ui-monospace,monospace;background:var(--card);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 5px;white-space:nowrap}
+.popfoot{padding:14px 22px 20px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.src{grid-column:1/-1;font-size:12px;color:var(--mute);margin:0}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.phone{position:static;order:-1}.desk{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));padding:14px}.tile{min-height:100px}.tile svg{width:44px;height:44px}.screen{min-height:480px}}
+@media(max-width:420px){.popfoot{grid-template-columns:1fr}}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="popt"><div class="pop" id="pop"></div></div>
+
+<script>
+{
+const I={ // icônes : formes simples, base + ombre + reflet
+ecran:'<rect x="6" y="8" width="52" height="34" rx="4" fill="#2b2e36"/><rect x="10" y="12" width="44" height="26" rx="2" fill="#7cc6f2"/><path d="M10 12h44L10 30z" fill="#fff" opacity=".25"/><rect x="27" y="42" width="10" height="8" fill="#555a64"/><rect x="18" y="50" width="28" height="5" rx="2" fill="#2b2e36"/>',
+proj:'<rect x="6" y="22" width="52" height="24" rx="6" fill="#d8d6d2"/><rect x="6" y="40" width="52" height="6" rx="3" fill="#b5b2ac"/><circle cx="22" cy="34" r="8" fill="#2b2e36"/><circle cx="22" cy="34" r="4" fill="#7cc6f2"/><path d="M30 30l26-14v6L30 34z" fill="#ffd84d" opacity=".7"/><rect x="40" y="28" width="12" height="3" rx="1.5" fill="#8e8b85"/>',
+clavier:'<rect x="4" y="18" width="56" height="28" rx="5" fill="#2b2e36"/><g fill="#e9e7e3"><rect x="9" y="23" width="6" height="5" rx="1"/><rect x="17" y="23" width="6" height="5" rx="1"/><rect x="25" y="23" width="6" height="5" rx="1"/><rect x="33" y="23" width="6" height="5" rx="1"/><rect x="41" y="23" width="6" height="5" rx="1"/><rect x="49" y="23" width="6" height="5" rx="1"/><rect x="9" y="30" width="6" height="5" rx="1"/><rect x="17" y="30" width="6" height="5" rx="1"/><rect x="25" y="30" width="6" height="5" rx="1"/><rect x="33" y="30" width="6" height="5" rx="1"/><rect x="41" y="30" width="14" height="5" rx="1"/><rect x="17" y="37" width="30" height="5" rx="1"/></g>',
+souris:'<path d="M32 6c-10 0-16 8-16 18v14c0 11 7 20 16 20s16-9 16-20V24C48 14 42 6 32 6z" fill="#2b2e36"/><path d="M32 6v18H16C16 14 22 6 32 6z" fill="#4a4e58"/><rect x="30" y="12" width="4" height="9" rx="2" fill="#ff5a36"/><path d="M20 30c0-6 2-10 5-12" stroke="#fff" stroke-width="2" opacity=".3" fill="none"/>',
+casque:'<path d="M12 36V30a20 20 0 0 1 40 0v6" stroke="#2b2e36" stroke-width="5" fill="none"/><rect x="8" y="34" width="12" height="20" rx="5" fill="#ff5a36"/><rect x="44" y="34" width="12" height="20" rx="5" fill="#ff5a36"/><path d="M20 48q6 8 14 6" stroke="#2b2e36" stroke-width="3" fill="none"/><circle cx="35" cy="54" r="3" fill="#2b2e36"/>',
+camera:'<rect x="10" y="16" width="44" height="28" rx="14" fill="#2b2e36"/><circle cx="32" cy="30" r="9" fill="#1a1c22"/><circle cx="32" cy="30" r="5" fill="#7cc6f2"/><circle cx="30" cy="28" r="1.6" fill="#fff"/><circle cx="46" cy="24" r="2" fill="#4cc684"/><rect x="26" y="44" width="12" height="10" rx="2" fill="#555a64"/>',
+reseau:'<rect x="14" y="8" width="36" height="40" rx="4" fill="#d8d6d2"/><rect x="22" y="18" width="20" height="16" rx="2" fill="#2b2e36"/><rect x="26" y="34" width="12" height="5" fill="#2b2e36"/><path d="M32 48v10" stroke="#3a7bd5" stroke-width="5"/><circle cx="44" cy="14" r="2" fill="#4cc684"/>',
+imprimante:'<rect x="16" y="8" width="32" height="16" fill="#fff" stroke="#c9c6c0"/><rect x="6" y="22" width="52" height="24" rx="5" fill="#2b2e36"/><rect x="16" y="38" width="32" height="18" fill="#fff" stroke="#c9c6c0"/><path d="M21 44h22M21 49h16" stroke="#9a978f" stroke-width="2"/><circle cx="50" cy="29" r="2.5" fill="#f0a840"/>',
+outlook:'<rect x="8" y="14" width="48" height="36" rx="5" fill="#1b6ec2"/><path d="M8 18l24 18 24-18" stroke="#fff" stroke-width="3" fill="none"/><path d="M8 50l18-16M56 50L38 34" stroke="#fff" stroke-width="2" opacity=".5"/>',
+session:'<rect x="14" y="28" width="36" height="28" rx="5" fill="#2b2e36"/><path d="M22 28v-8a10 10 0 0 1 20 0v8" stroke="#8e8b85" stroke-width="5" fill="none"/><circle cx="32" cy="40" r="4" fill="#ff5a36"/><rect x="30.5" y="42" width="3" height="7" fill="#ff5a36"/>',
+station:'<rect x="6" y="38" width="52" height="12" rx="4" fill="#2b2e36"/><path d="M12 38l6-26h28l6 26z" fill="#c9c6c0"/><path d="M15 36l5-21h24l5 21z" fill="#7cc6f2"/><circle cx="50" cy="44" r="2" fill="#4cc684"/>',
+alim:'<path d="M24 8v14M40 8v14" stroke="#8e8b85" stroke-width="5" stroke-linecap="round"/><rect x="16" y="20" width="32" height="20" rx="5" fill="#2b2e36"/><path d="M32 40v16" stroke="#2b2e36" stroke-width="5"/><path d="M34 24l-6 9h6l-3 7" stroke="#ffd84d" stroke-width="2.5" fill="none" stroke-linejoin="round"/>',
+pc:'<rect x="18" y="6" width="28" height="52" rx="4" fill="#2b2e36"/><circle cx="32" cy="16" r="4" fill="none" stroke="#4cc684" stroke-width="2"/><path d="M24 30h16M24 36h16M24 42h16" stroke="#4a4e58" stroke-width="2"/>'};
+const svg=k=>`<svg viewBox="0 0 64 64" aria-hidden="true">${I[k]}</svg>`;
+
+const EQ=[["ecran","Écran"],["proj","Vidéoprojecteur"],["clavier","Clavier"],["souris","Souris / pavé"],["casque","Casque / son"],["camera","Caméra / réunion"],["reseau","Réseau"],["imprimante","Imprimante"],["outlook","Outlook"],["session","Session / mot de passe"],["station","Station d'accueil"],["alim","Alimentation"],["pc","PC lent / figé"]];
+
+// [n°, appareils, symptôme, cause, résolution, sourcé, étapes...]
+const D=[
+[1,"ecran","Écran noir, il affiche « Pas de signal »","Câble vidéo débranché ou mauvaise source","op",1,["Vérifiez que l'unité centrale est allumée (voyant)."],["Renfoncez le câble vidéo aux deux bouts."],["Sur l'écran, bouton <kbd>Input</kbd>/<kbd>Source</kbd> : choisissez HDMI ou DisplayPort."]],
+[2,"ecran","L'écran ne s'allume pas du tout (aucun voyant)","Écran éteint ou alimentation coupée","op",1,["Appuyez sur le bouton marche de l'écran."],["Vérifiez la prise et l'interrupteur de la multiprise."],["Essayez une autre prise."]],
+[3,"ecran","L'écran est à l'envers ou tourné sur le côté","Raccourci <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+flèche pressé par erreur","op",1,["Appuyez ensemble sur <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>↑</kbd>."],["Sinon : clic droit sur le bureau > Paramètres d'affichage > Orientation = Paysage."]],
+[4,"ecran proj","Mes deux écrans affichent la même chose","Mode « Dupliquer » sélectionné","op",1,["Appuyez sur <kbd>Win</kbd>+<kbd>P</kbd>."],["Choisissez « Étendre »."]],
+[5,"ecran","Mon deuxième écran reste noir","Mode « Écran du PC uniquement » ou câble","op",1,["Appuyez sur <kbd>Win</kbd>+<kbd>P</kbd> puis choisissez « Étendre »."],["Vérifiez le câble et la source de l'écran (bouton <kbd>Input</kbd>)."]],
+[6,"ecran proj","Mon écran est noir, seul le grand écran ou le projecteur affiche","Mode « Deuxième écran uniquement »","op",1,["Appuyez sur <kbd>Win</kbd>+<kbd>P</kbd>."],["Choisissez « Dupliquer » ou « Étendre »."]],
+[7,"proj","Je dois afficher mon écran sur le vidéoprojecteur","Besoin d'usage, pas une panne","op",1,["Branchez le câble HDMI de la salle sur le PC."],["Allumez le projecteur et choisissez sa source HDMI."],["Appuyez sur <kbd>Win</kbd>+<kbd>P</kbd> puis « Dupliquer »."]],
+[8,"ecran","Mon logiciel est ouvert mais sa fenêtre est invisible","Fenêtre restée sur un écran débranché","op",1,["Cliquez l'icône du logiciel dans la barre des tâches."],["Appuyez sur <kbd>Win</kbd>+<kbd>←</kbd> ou <kbd>Win</kbd>+<kbd>→</kbd>."],["Sinon : <kbd>Maj</kbd>+clic droit sur l'icône > Agrandir."]],
+[9,"ecran","Tout est énorme ou minuscule dans mon document","Zoom (<kbd>Ctrl</kbd>+molette) actionné par erreur","op",0,["Dans le navigateur : <kbd>Ctrl</kbd>+<kbd>0</kbd>."],["Dans Word/Excel : remettez le curseur de zoom (en bas à droite) à 100 %."]],
+[10,"ecran","La barre des tâches et les menus ont disparu","Plein écran ou barre masquée","op",0,["Appuyez sur <kbd>F11</kbd>."],["Amenez la souris tout en bas de l'écran."],["Paramètres > Personnalisation > Barre des tâches : décochez le masquage automatique."]],
+[11,"ecran","Une partie de l'écran est agrandie et suit la souris","Loupe Windows activée","op",0,["Appuyez sur <kbd>Win</kbd>+<kbd>Échap</kbd>."]],
+[12,"ecran","Les couleurs sont inversées ou en noir et blanc","Filtre de couleur ou contraste élevé","op",0,["Essayez <kbd>Win</kbd>+<kbd>Ctrl</kbd>+<kbd>C</kbd>."],["Sinon <kbd>Alt</kbd> gauche+<kbd>Maj</kbd> gauche+<kbd>Impr. écran</kbd>."],["Sinon : Paramètres > Accessibilité > Filtres de couleur."]],
+[13,"ecran","L'écran du portable est très sombre","Luminosité baissée","op",0,["Touche soleil + (avec ou sans <kbd>Fn</kbd>)."],["Ou curseur de luminosité dans le panneau en bas à droite."]],
+[51,"ecran alim","Mon écran s'éteint trop vite : le garder allumé","Délai d'extinction trop court","op",1,["Appuyez sur <kbd>Win</kbd>+<kbd>I</kbd>."],["Système > Alimentation et batterie > Écran et veille."],["« Lorsque branché, éteindre mon écran après » : choisissez une durée plus longue."],["Si le réglage est grisé, il est imposé par le service informatique : signalez-le."]],
+[14,"clavier session","Mon clavier écrit Q à la place de A","Passage en QWERTY par raccourci","op",1,["Appuyez sur <kbd>Alt</kbd> gauche+<kbd>Maj</kbd>."],["Ou <kbd>Win</kbd>+<kbd>Espace</kbd> jusqu'à lire FRA en bas à droite."]],
+[15,"clavier","Une fenêtre parle de « touches rémanentes »","<kbd>Maj</kbd> pressée 5 fois","op",1,["Appuyez 5 fois sur <kbd>Maj</kbd> puis répondez Non."],["Ou Paramètres > Accessibilité > Clavier > Touches rémanentes : désactivé."]],
+[16,"clavier","Le clavier ignore des frappes ou répond en retard (clavier « désactivé »)","Touches filtres activées","op",1,["Maintenez <kbd>Maj</kbd> droite 8 secondes."],["Ou Paramètres > Accessibilité > Clavier > Touches filtres : désactivé."]],
+[17,"clavier session","Le pavé numérique déplace le curseur au lieu d'écrire","Verr Num désactivé","op",0,["Appuyez sur <kbd>Verr Num</kbd> (voyant allumé)."]],
+[18,"clavier session","Tout s'écrit en majuscules","Verr Maj activé","op",0,["Appuyez sur <kbd>Verr Maj</kbd>."]],
+[19,"clavier","Quand je tape, le texte suivant s'efface","Mode refrappe","op",0,["Appuyez une fois sur <kbd>Inser</kbd>."]],
+[20,"clavier","Le clavier ne marche plus du tout (débranché ?)","Débranché, mauvais port, piles","op",1,["Rebranchez le câble du clavier."],["Essayez un autre port USB."],["Clavier sans fil : changez les piles."],["Redémarrez le PC."]],
+[21,"clavier","Les touches F1 à F12 changent le son","Verrouillage <kbd>Fn</kbd> inversé","op",1,["Appuyez sur <kbd>Fn</kbd>+<kbd>Échap</kbd> (ou la touche Fn Lock)."]],
+[22,"souris","Ma souris ne bouge plus (souris débranchée ?)","Débranchée ou mauvais port","op",1,["Rebranchez le câble de la souris."],["Essayez un autre port USB."],["Vérifiez que le câble n'est pas pincé."],["Redémarrez le PC."]],
+[23,"souris","Ma souris sans fil ne marche plus","Piles, interrupteur ou récepteur","op",0,["Vérifiez l'interrupteur sous la souris (ON)."],["Changez les piles."],["Vérifiez que le petit récepteur USB est branché."]],
+[24,"souris","Le pavé tactile du portable ne marche plus","Désactivé par une touche","op",1,["<kbd>Fn</kbd> + la touche avec l'icône de pavé tactile."],["Sinon : <kbd>Win</kbd>, tapez « pavé tactile », mettez-le sur Activé."]],
+[25,"souris","Le clic gauche ouvre un menu (boutons inversés)","Bouton principal réglé à droite","op",0,["Paramètres > Bluetooth et appareils > Souris."],["Bouton principal : Gauche."]],
+[26,"station ecran clavier souris reseau","Sur la station d'accueil, écrans ou clavier ne marchent pas","Portable mal enclenché","op",1,["Retirez le portable de la station."],["Vérifiez que la station est alimentée (voyant)."],["Réenclenchez fermement et attendez 30 secondes."]],
+[27,"casque","Je n'ai pas de son","Mauvaise sortie ou son coupé","op",1,["Cliquez l'icône haut-parleur en bas à droite."],["Choisissez la bonne sortie (casque ou haut-parleurs)."],["Vérifiez que le son n'est pas coupé, dans Windows et dans le logiciel."]],
+[28,"casque","Casque branché mais le son sort des haut-parleurs","Mauvaise prise ou casque non choisi","op",1,["Prise jack : vert = son, rose = micro."],["Choisissez le casque comme sortie son."]],
+[56,"casque","Mon casque USB est branché mais rien ne passe","Casque non sélectionné","op",1,["Rebranchez-le sur un autre port USB."],["Paramètres > Son : choisissez le casque en Sortie ET en Entrée."]],
+[29,"casque camera","On ne m'entend pas en réunion","Micro coupé ou mauvaise entrée","op",1,["Vérifiez le bouton muet du casque et du logiciel."],["Paramètres > Son > Entrée : choisissez le bon micro."],["Paramètres > Confidentialité > Microphone : accès autorisé."]],
+[30,"camera","Ma caméra affiche une image noire","Cache fermé ou caméra coupée","op",0,["Ouvrez le petit volet devant la caméra."],["Touche caméra du portable."],["Paramètres > Confidentialité > Caméra : accès autorisé."]],
+[31,"camera proj","Je n'arrive pas à partager mon écran en réunion","Fonction méconnue","op",0,["Dans la réunion, cliquez sur « Partager »."],["Choisissez l'écran entier ou la fenêtre à montrer."]],
+[32,"reseau session","« Aucun serveur d'ouverture de session disponible »","Câble réseau débranché","op",1,["Vérifiez le câble réseau au PC et à la prise murale."],["Vérifiez que les voyants de la prise réseau du PC clignotent."],["Redémarrez le PC."]],
+[33,"reseau","Pas de réseau, globe barré en bas à droite","Câble réseau débranché","op",1,["Vérifiez le câble réseau au PC et à la prise murale."],["Redémarrez le PC."]],
+[34,"reseau","Plus de Wi-Fi, une icône avion apparaît","Mode avion activé","op",1,["Cliquez le panneau en bas à droite > désactivez Mode avion."],["Ou la touche avion du clavier."]],
+[35,"reseau souris","Ma souris Bluetooth s'est coupée avec le Wi-Fi","Mode avion","op",1,["Désactivez le mode avion."],["Si la souris ne revient pas, redémarrez."]],
+[36,"reseau","Mon lecteur réseau (P:, H:…) a une croix rouge","Lecteur pas encore reconnecté","op",0,["Double-cliquez sur le lecteur."],["Sinon fermez la session et rouvrez-la."]],
+[37,"imprimante","Mon document est parti sur la mauvaise imprimante","Windows choisit la dernière utilisée","op",1,["Paramètres > Bluetooth et appareils > Imprimantes et scanners."],["Désactivez « Laisser Windows gérer mon imprimante par défaut »."],["Choisissez la bonne imprimante > Définir par défaut."]],
+[38,"imprimante","Mes impressions restent bloquées","Travail bloqué dans la file","admin",1,["Ouvrez la file d'attente de l'imprimante."],["Annulez tous les documents."],["Si rien ne bouge : redémarrer le spouleur demande un technicien."]],
+[39,"imprimante","L'imprimante est « hors ligne »","Éteinte, en veille ou déconnectée","op",1,["Vérifiez qu'elle est allumée et branchée."],["Éteignez-la au moins 60 secondes puis rallumez-la."]],
+[40,"imprimante","L'imprimante n'imprime pas, voyant orange","Papier, bourrage ou toner","op",1,["Lisez le message sur l'écran de l'imprimante."],["Remettez du papier, retirez la feuille coincée ou signalez le toner vide."]],
+[52,"outlook","Outlook n'envoie ni ne reçoit plus (« Travail hors connexion »)","Mode hors connexion activé","op",1,["Onglet Envoyer/Recevoir."],["Cliquez sur « Travailler hors connexion » pour le désactiver."]],
+[53,"outlook","Je ne vois plus le contenu des mails","Volet de lecture désactivé","op",1,["Onglet Affichage > Volet de lecture > À droite."]],
+[54,"outlook","La liste de mes dossiers a disparu","Volet des dossiers réduit","op",1,["Onglet Affichage > Volet des dossiers > Normal."]],
+[55,"outlook","Je ne peux plus envoyer : boîte pleine","Quota atteint","op",1,["Supprimez les messages volumineux."],["Videz « Éléments supprimés »."],["Si le message persiste, le quota est fixé par le serveur : signalez-le."]],
+[41,"session","J'ai oublié mon mot de passe","Oubli : non réparable sur le poste","esc",1,["Vérifiez d'abord Verr Maj, la langue FRA et Verr Num."],["Sinon, suivez la procédure officielle de réinitialisation."]],
+[42,"session","Mon mot de passe est refusé alors qu'il est bon","Verr Maj, QWERTY ou Verr Num","op",0,["Vérifiez le voyant Verr Maj."],["Vérifiez FRA en bas de l'écran de connexion."],["Cliquez l'œil pour afficher ce que vous tapez."]],
+[43,"session","Mon compte est verrouillé","Trop d'essais","esc",1,["Attendez le délai de déverrouillage s'il en existe un."],["Sinon : fiche pour le technicien."]],
+[44,"session","Mon écran affiche « verrouillé »","Verrouillage ou mise en veille","op",0,["Appuyez sur <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Suppr</kbd>."],["Saisissez votre mot de passe."]],
+[45,"session","On me demande de changer mon mot de passe","Mot de passe expiré","op",0,["Suivez l'invite, ou <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Suppr</kbd> > Modifier un mot de passe."]],
+[46,"alim pc","Mon PC ne s'allume pas","Prise ou multiprise","op",1,["Vérifiez la prise et l'interrupteur de la multiprise."],["Essayez une autre prise."],["Vérifiez l'interrupteur à l'arrière du PC."]],
+[47,"alim station","Mon portable ne démarre plus ou ne charge pas","Chargeur ou batterie","op",1,["Branchez le chargeur directement sur le portable."],["Maintenez le bouton marche 30 secondes, relâchez."],["Rallumez."]],
+[48,"pc outlook","Mon logiciel est figé","Application qui ne répond plus","op",1,["Attendez une minute."],["<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>Échap</kbd> > choisissez le logiciel > Fin de tâche."]],
+[49,"pc","Mon PC est très lent","Trop d'applications, pas redémarré","op",1,["Fermez les logiciels inutiles."],["Démarrer > Marche/Arrêt > Redémarrer."]],
+[50,"pc","Écran bleu","Plantage système","esc",1,["Photographiez le message et le code affichés."],["Redémarrez."],["Signalez-le même si le PC repart."]]
+].map(r=>({n:r[0],eq:r[1].split(" "),t:r[2],c:r[3],r:r[4],s:r[5],st:r.slice(6).map(x=>x[0])}));
+
+const $=s=>document.querySelector(s),desk=$("#desk"),scr=$("#screen"),modal=$("#modal"),pop=$("#pop");
+const strip=h=>h.replace(/<[^>]+>/g,"");
+let stats={ok:0,ko:0};try{stats=JSON.parse(localStorage.getItem("boomer-stats"))||stats}catch(e){}
+const save=()=>{try{localStorage.setItem("boomer-stats",JSON.stringify(stats))}catch(e){}};
+let cur=null,eqSel=null;
+
+desk.insertAdjacentHTML("beforeend",EQ.map(([k,l])=>`<button class="tile" data-k="${k}" aria-label="${l}">${svg(k)}<span>${l}</span></button>`).join(""));
+
+const bar=()=>`<div class="bar"><span class="brand"><span class="dot">B</span>Boomer</span><span>${new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}</span></div>`;
+const statLine=()=>`<p class="stat">Résolus seul : <b>${stats.ok}</b> · Transmis au technicien : <b>${stats.ko}</b></p>`;
+
+function home(){eqSel=null;scr.innerHTML=bar()+`<div class="drop" id="drop">${svg("pc").replace('<svg','<svg width="64" height="64"')}<strong>Déposez ici l'appareil qui pose problème</strong><span>ou touchez-le sur le bureau</span></div>
+<label class="search">Ou décrivez le problème en quelques mots<input id="q" type="search" placeholder="ex. écran noir, QWERTY, son…" autocomplete="off"></label>${statLine()}`;
+ $("#q").addEventListener("input",e=>{const v=e.target.value.trim();if(v.length>1)list(null,v)});}
+
+const norm=s=>strip(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+function list(k,q){eqSel=k;let items,title;
+ if(q){const w=norm(q).split(/\s+/);items=D.filter(d=>w.every(x=>norm(d.t+" "+d.c+" "+d.eq.join(" ")).includes(x)));title=`Résultats pour « ${q.replace(/[<>&"]/g,"")} »`}
+ else{items=D.filter(d=>d.eq.includes(k));title=EQ.find(e=>e[0]===k)[1]}
+ scr.innerHTML=bar()+`<button class="back" id="bk">← Autre appareil</button><p class="h2">${title}</p><p style="margin:0 0 10px;color:var(--mute);font-size:14px">Que se passe-t-il ?</p><div class="list">${items.length?items.map(d=>`<button class="sym" data-n="${d.n}">${d.t}<small>${d.c}</small></button>`).join(""):'<p>Aucune correspondance. Essayez un autre mot ou choisissez un appareil.</p>'}</div>`;
+ $("#bk").onclick=home;
+ scr.querySelectorAll(".sym").forEach(b=>b.onclick=()=>open(D.find(d=>d.n==b.dataset.n)));
+ if(q){const p=document.createElement("label");p.className="search";p.innerHTML='<input id="q" type="search" autocomplete="off">';scr.insertBefore(p,scr.querySelector(".h2"));const i=$("#q");i.value=q;i.focus();i.addEventListener("input",e=>{const v=e.target.value.trim();v.length>1?list(null,v):home()})}
+}
+
+const BADGE={op:['b-op','Vous pouvez le régler seul'],admin:['b-admin','En partie : un technicien peut être nécessaire'],esc:['b-esc','Nécessite le service informatique']};
+function open(d){cur=d;const ic=d.eq.find(e=>I[e])||"pc";const [bc,bl]=BADGE[d.r];
+ pop.innerHTML=`<div class="pophead">${svg(ic)}<div><h3 id="popt">${d.t}</h3><p class="cause">Cause probable : ${d.c}</p><span class="badge ${bc}">${bl}</span></div></div>
+ <ol class="steps">${d.st.map((s,i)=>`<li><label><input type="checkbox" data-i="${i}"><b>${s}</b></label></li>`).join("")}</ol>
+ <div class="popfoot"><button class="cta ok" id="ok">Problème résolu</button><button class="cta ko" id="ko">Pas résolu</button>
+ <p class="src">Fiche n°${d.n} · ${d.s?"source vérifiée":"à valider sur vos postes"} · Cochez chaque étape faite.</p></div>`;
+ modal.classList.add("open");$("#ok").focus();
+ $("#ok").onclick=()=>{stats.ok++;save();close();done()};
+ $("#ko").onclick=()=>{const tried=[...pop.querySelectorAll("input:checked")].map(c=>strip(d.st[c.dataset.i]));stats.ko++;save();close();ticket(d,tried)};
+}
+function close(){modal.classList.remove("open")}
+modal.addEventListener("click",e=>{if(e.target===modal)close()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&modal.classList.contains("open"))close()});
+
+function done(){scr.innerHTML=bar()+`<div class="col" style="flex:1;justify-content:center;text-align:center;align-items:center"><div class="big">✓</div><p class="h2">C'est réglé, bravo !</p><p style="color:var(--mute);margin:0">Pas besoin de déplacer un technicien.</p><button class="cta neutral" id="h">Revenir à l'accueil</button></div>${statLine()}`;$("#h").onclick=home}
+
+function ticket(d,tried){const now=new Date();
+ const txt=`FICHE BOOMER – ${now.toLocaleDateString("fr-FR")} ${now.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}
+Problème : ${strip(d.t)} (fiche n°${d.n})
+Cause supposée : ${strip(d.c)}
+Étapes déjà faites :
+${tried.length?tried.map(t=>"  ✓ "+t).join("\n"):"  (aucune étape cochée)"}
+Résultat : non résolu.
+Poste / bureau : ________`;
+ scr.innerHTML=bar()+`<button class="back" id="bk">← Essayer un autre problème</button><p class="h2">On transmet au technicien</p><p style="margin:0 0 10px;color:var(--mute);font-size:14px">Copiez cette fiche et envoyez-la au support, en complétant le poste.</p><pre class="ticket" id="tk"></pre><div class="col" style="margin-top:10px"><button class="cta ok" id="cp">Copier la fiche</button></div>${statLine()}`;
+ $("#tk").textContent=txt;
+ $("#bk").onclick=()=>eqSel?list(eqSel):home();
+ $("#cp").onclick=async e=>{try{await navigator.clipboard.writeText(txt);e.target.textContent="Fiche copiée ✓"}catch(x){e.target.textContent="Sélectionnez le texte puis Ctrl+C";const r=document.createRange();r.selectNodeContents($("#tk"));getSelection().removeAllRanges();getSelection().addRange(r)}};
+}
+
+// glisser-déposer au pointeur (souris, tactile, stylet) + clic simple
+let drag=null;
+desk.addEventListener("pointerdown",e=>{const t=e.target.closest(".tile");if(!t)return;drag={t,x:e.clientX,y:e.clientY,g:null};t.setPointerCapture(e.pointerId)});
+desk.addEventListener("pointermove",e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!drag.g&&Math.hypot(dx,dy)>8){if(!$("#drop"))home();drag.g=drag.t.cloneNode(true);drag.g.classList.add("ghost");drag.g.style.width=drag.t.offsetWidth+"px";document.body.appendChild(drag.g);drag.t.classList.add("dragging")}
+ if(drag.g){drag.g.style.left=e.clientX+"px";drag.g.style.top=e.clientY+"px";const z=$("#drop");if(z){const r=z.getBoundingClientRect();z.classList.toggle("over",e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom)}}});
+const end=e=>{if(!drag)return;const{t,g}=drag;drag=null;t.classList.remove("dragging");
+ if(!g){list(t.dataset.k);return}g.remove();const z=$("#drop");if(z&&z.classList.contains("over"))list(t.dataset.k)};
+desk.addEventListener("pointerup",end);desk.addEventListener("pointercancel",e=>{if(drag&&drag.g)drag.g.remove();if(drag)drag.t.classList.remove("dragging");drag=null});
+desk.addEventListener("keydown",e=>{const t=e.target.closest(".tile");if(t&&(e.key==="Enter"||e.key===" ")){e.preventDefault();list(t.dataset.k)}});
+
+home();
+}
+</script>
+</body>
+</html>

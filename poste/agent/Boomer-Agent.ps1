@@ -33,6 +33,15 @@ public static class BoomerNative {
         uint t = GetWindowThreadProcessId(GetForegroundWindow(), IntPtr.Zero);
         return (int)(GetKeyboardLayout(t).ToInt64() & 0xFFFF);
     }
+    [StructLayout(LayoutKind.Sequential)] struct RAWINPUTDEVICELIST { public IntPtr hDevice; public uint dwType; }
+    [DllImport("user32.dll")] static extern uint GetRawInputDeviceList([Out] RAWINPUTDEVICELIST[] l, ref uint n, uint s);
+    public static int CountRaw(uint type) {
+        uint n = 0; uint s = (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICELIST));
+        GetRawInputDeviceList(null, ref n, s); if (n == 0) return 0;
+        var a = new RAWINPUTDEVICELIST[n + 8]; n = (uint)a.Length;
+        uint got = GetRawInputDeviceList(a, ref n, s); if (got == uint.MaxValue) return -1;
+        int c = 0; for (int i = 0; i < got; i++) if (a[i].dwType == type) c++; return c;
+    }
     public static int MonitorCount() { return GetSystemMetrics(80); }
     public static bool PrimaryIsPortrait() { return GetSystemMetrics(1) > GetSystemMetrics(0); }
     public static bool StickyOn() { var s = new STICKYKEYS(); s.cbSize = 8; SystemParametersInfo(0x3A, 8, ref s, 0); return (s.dwFlags & 1) == 1; }
@@ -42,7 +51,7 @@ public static class BoomerNative {
 
 # --- réglages (fichier facultatif boomer-config.json à côté du script)
 $script:dossier = Split-Path -Parent $MyInvocation.MyCommand.Path
-$script:cfg = [pscustomobject]@{ unite = ""; poste = $env:COMPUTERNAME; langue_attendue = "fr-FR"; intervalle_secondes = 8 }
+$script:cfg = [pscustomobject]@{ unite = ""; poste = $env:COMPUTERNAME; langue_attendue = "fr-FR"; intervalle_secondes = 5 }
 $cfgPath = Join-Path $script:dossier "boomer-config.json"
 if (Test-Path $cfgPath) {
     try { $lu = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json; foreach ($p in $lu.PSObject.Properties) { if ("$($p.Value)" -ne "") { $script:cfg.($p.Name) = $p.Value } } } catch {}
@@ -53,18 +62,20 @@ $script:regPath = Join-Path $script:regDir "registre.csv"
 New-Item -ItemType Directory -Force -Path $script:regDir | Out-Null
 
 # --- mesures
-function Compter($classe) { @(Get-PnpDevice -Class $classe -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "OK" }).Count }
-function ReseauActif { @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq "Up" }).Count }
+# mesures instantanées (aucune requête lente) : appareils d'entrée bruts et cartes réseau .NET
+function Compter($classe) { if ($classe -eq "Mouse") { [BoomerNative]::CountRaw(0) } else { [BoomerNative]::CountRaw(1) } }
+function ReseauActif { @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces() | Where-Object {
+    $_.OperationalStatus -eq "Up" -and ("$($_.NetworkInterfaceType)" -in @("Ethernet", "Wireless80211")) -and $_.Description -notmatch "TAP|Wintun|OpenVPN|Virtual|Hyper-V|VPN|Loopback|Bluetooth" }).Count }
 $script:base = @{ souris = (Compter "Mouse"); clavier = (Compter "Keyboard"); ecrans = [BoomerNative]::MonitorCount(); reseau = (ReseauActif) }
 
 # --- pannes surveillées : n° de fiche de la matrice, texte du pop-up, test
 $script:pannes = @(
     @{ id = "souris"; fiche = 22; titre = "Votre souris semble débranchée"; cause = "Une souris vient de disparaître de la liste des appareils branchés."
        etapes = @("Rebranchez le câble de la souris.", "Essayez un autre port USB.", "Souris sans fil : vérifiez l'interrupteur, les piles et le petit récepteur USB.")
-       test = { $n = Compter "Mouse"; if ($n -gt $script:base.souris) { $script:base.souris = $n }; $n -lt $script:base.souris } }
+       test = { $n = Compter "Mouse"; if ($n -gt $script:base.souris) { $script:base.souris = $n }; $n -ge 0 -and $n -lt $script:base.souris } }
     @{ id = "clavier"; fiche = 20; titre = "Votre clavier semble débranché"; cause = "Un clavier vient de disparaître de la liste des appareils branchés."
        etapes = @("Rebranchez le câble du clavier.", "Essayez un autre port USB.", "Clavier sans fil : changez les piles.")
-       test = { $n = Compter "Keyboard"; if ($n -gt $script:base.clavier) { $script:base.clavier = $n }; $n -lt $script:base.clavier } }
+       test = { $n = Compter "Keyboard"; if ($n -gt $script:base.clavier) { $script:base.clavier = $n }; $n -ge 0 -and $n -lt $script:base.clavier } }
     @{ id = "qwerty"; fiche = 14; titre = "Votre clavier est passé dans une autre langue"; cause = "La disposition active n'est plus le français (AZERTY) : vous tapez sans doute Q à la place de A."
        etapes = @("Appuyez sur Alt gauche + Maj.", "Ou Windows + Espace jusqu'à lire FRA en bas à droite.")
        test = { $l = [BoomerNative]::ForegroundLangId(); $l -ne 0 -and $l -ne $script:langAttendue } }
@@ -76,7 +87,7 @@ $script:pannes = @(
        test = { [BoomerNative]::PrimaryIsPortrait() } }
     @{ id = "reseau"; fiche = 33; titre = "Plus de connexion réseau"; cause = "Aucune carte réseau n'est connectée."
        etapes = @("Vérifiez le câble réseau au PC et à la prise murale.", "Portable : vérifiez que le mode avion est désactivé (panneau en bas à droite).", "Redémarrez le PC si rien ne change.")
-       test = { $n = ReseauActif; if ($n -gt $script:base.reseau) { $script:base.reseau = $n }; $script:base.reseau -gt 0 -and $n -eq 0 } }
+       test = { $n = ReseauActif; if ($n -gt $script:base.reseau) { $script:base.reseau = $n }; $script:base.reseau -gt 0 -and $n -eq 0 }; confirmations = 2 }
     @{ id = "remanentes"; fiche = 15; titre = "Les touches rémanentes sont activées"; cause = "Maj a sans doute été pressée 5 fois : Ctrl, Alt et Maj restent « collées »."
        etapes = @("Appuyez 5 fois sur Maj puis répondez Non.", "Ou Paramètres > Accessibilité > Clavier : désactivez Touches rémanentes.")
        test = { [BoomerNative]::StickyOn() } }
@@ -213,13 +224,13 @@ function Mettre-A-Jour {
     }
 }
 
-# --- vérification périodique (2 constats de suite avant d'alerter)
+# --- vérification périodique : alerte dès le 1er constat (2 pour le réseau, qui peut avoir des micro-coupures)
 function Verifier {
     foreach ($p in $script:pannes) {
         $ko = $false; try { $ko = [bool](& $p.test) } catch { $ko = $false }
         if ($ko) {
             $script:compte[$p.id] = 1 + [int]$script:compte[$p.id]
-            if ($script:compte[$p.id] -ge 2 -and -not $script:actives.ContainsKey($p.id)) {
+            if ($script:compte[$p.id] -ge $(if ($p.confirmations) { $p.confirmations } else { 1 }) -and -not $script:actives.ContainsKey($p.id)) {
                 $script:actives[$p.id] = $true
                 $snooze = $script:report[$p.id]
                 if (-not $snooze -or (Get-Date) -gt $snooze) {
@@ -257,7 +268,7 @@ $script:tray.Add_MouseClick({ param($s, $e) if ($e.Button -eq "Left") {
 $script:ctx = New-Object System.Windows.Forms.ApplicationContext
 $miQuit.Add_Click({ $tCheck.Stop(); $tBlink.Stop(); $script:tray.Visible = $false; $script:tray.Dispose(); $script:ctx.ExitThread() })
 
-$tBlink.Start(); $tCheck.Start()
+$tBlink.Start(); $tCheck.Start(); Verifier
 $script:tray.ShowBalloonTip(4000, "Boomer est en route", "Je surveille ce poste. Clic droit sur le B pour le menu.", "Info")
 [System.Windows.Forms.Application]::Run($script:ctx)
 $script:mutex.ReleaseMutex()

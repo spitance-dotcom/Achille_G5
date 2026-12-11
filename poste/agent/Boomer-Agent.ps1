@@ -49,6 +49,83 @@ public static class BoomerNative {
 }
 "@
 
+# --- son : lecture seule de la sortie audio par défaut (nom, volume, muet) et des sorties actives
+Add-Type @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class BoomerMMDeviceEnumerator {}
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IBoomerMMDeviceEnumerator {
+    int EnumAudioEndpoints(int dataFlow, int stateMask, out IBoomerMMDeviceCollection devices);
+    int GetDefaultAudioEndpoint(int dataFlow, int role, out IBoomerMMDevice endpoint);
+}
+[ComImport, Guid("0BD7A1BE-7A1A-44DB-8397-CC5392387B5E"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IBoomerMMDeviceCollection { int GetCount(out int count); int Item(int index, out IBoomerMMDevice device); }
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IBoomerMMDevice {
+    int Activate(ref Guid iid, int clsCtx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object iface);
+    int OpenPropertyStore(int access, out IBoomerPropertyStore props);
+}
+[ComImport, Guid("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IBoomerPropertyStore {
+    int GetCount(out int c); int GetAt(int i, out BoomerPropKey k); int GetValue(ref BoomerPropKey k, out BoomerPropVariant v);
+}
+[StructLayout(LayoutKind.Sequential)] struct BoomerPropKey { public Guid fmtid; public int pid; }
+[StructLayout(LayoutKind.Explicit)] struct BoomerPropVariant { [FieldOffset(0)] public short vt; [FieldOffset(8)] public IntPtr p; [FieldOffset(8)] public long l; }
+[ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IBoomerAudioEndpointVolume {
+    int RegisterControlChangeNotify(IntPtr p); int UnregisterControlChangeNotify(IntPtr p); int GetChannelCount(out int c);
+    int SetMasterVolumeLevel(float l, ref Guid g); int SetMasterVolumeLevelScalar(float l, ref Guid g);
+    int GetMasterVolumeLevel(out float l); int GetMasterVolumeLevelScalar(out float l);
+    int SetChannelVolumeLevel(uint c, float l, ref Guid g); int SetChannelVolumeLevelScalar(uint c, float l, ref Guid g);
+    int GetChannelVolumeLevel(uint c, out float l); int GetChannelVolumeLevelScalar(uint c, out float l);
+    int SetMute([MarshalAs(UnmanagedType.Bool)] bool m, ref Guid g); int GetMute([MarshalAs(UnmanagedType.Bool)] out bool m);
+}
+public static class BoomerAudio {
+    [DllImport("ole32.dll")] static extern int PropVariantClear(ref BoomerPropVariant v);
+    static IBoomerMMDeviceEnumerator E() { return (IBoomerMMDeviceEnumerator)(new BoomerMMDeviceEnumerator()); }
+    static string Name(IBoomerMMDevice d) {
+        IBoomerPropertyStore ps; if (d.OpenPropertyStore(0, out ps) != 0) return "";
+        var k = new BoomerPropKey(); k.fmtid = new Guid("a45c254e-df1c-4efd-8020-67d146a850e0"); k.pid = 14;
+        BoomerPropVariant v; if (ps.GetValue(ref k, out v) != 0) return "";
+        string s = v.vt == 31 ? Marshal.PtrToStringUni(v.p) : ""; PropVariantClear(ref v); return s;
+    }
+    static IBoomerAudioEndpointVolume Vol(IBoomerMMDevice d) {
+        Guid g = new Guid("5CDF2C82-841E-4546-9722-0CF74078229A"); object o; d.Activate(ref g, 23, IntPtr.Zero, out o); return (IBoomerAudioEndpointVolume)o;
+    }
+    // renvoie null s'il n'y a aucune sortie son
+    public static object[] DefaultOutput() {
+        try {
+            IBoomerMMDevice d; if (E().GetDefaultAudioEndpoint(0, 0, out d) != 0 || d == null) return null;
+            var v = Vol(d); float l; bool m; v.GetMasterVolumeLevelScalar(out l); v.GetMute(out m);
+            return new object[] { Name(d), (int)Math.Round(l * 100), m };
+        } catch { return null; }
+    }
+    public static string[] ActiveOutputs() {
+        var r = new List<string>();
+        try {
+            IBoomerMMDeviceCollection c; if (E().EnumAudioEndpoints(0, 1, out c) != 0) return r.ToArray();
+            int n; c.GetCount(out n);
+            for (int i = 0; i < n; i++) { IBoomerMMDevice d; if (c.Item(i, out d) == 0) r.Add(Name(d)); }
+        } catch { }
+        return r.ToArray();
+    }
+}
+"@
+$script:motsCasque = "casque|headset|headphone|écouteur|ecouteur|jabra|plantronics|poly |logitech h|airpods|buds"
+$script:audio = @{ sortie = "(aucune sortie son)"; volume = -1; muet = $false; casque = "" }
+function Lire-Son {
+    $o = [BoomerAudio]::DefaultOutput()
+    if ($o) { $script:audio.sortie = $o[0]; $script:audio.volume = [int]$o[1]; $script:audio.muet = [bool]$o[2] }
+    else { $script:audio.sortie = "(aucune sortie son)"; $script:audio.volume = -1; $script:audio.muet = $false }
+    $script:audio.casque = @([BoomerAudio]::ActiveOutputs() | Where-Object { $_ -match $script:motsCasque }) | Select-Object -First 1
+}
+function Texte-Son {
+    if ($script:audio.volume -lt 0) { return "Aucune sortie son active" }
+    "Son : $($script:audio.sortie) – " + $(if ($script:audio.muet) { "coupé" } else { "$($script:audio.volume) %" })
+}
+
 # --- réglages (fichier facultatif boomer-config.json à côté du script)
 $script:dossier = Split-Path -Parent $MyInvocation.MyCommand.Path
 $script:cfg = [pscustomobject]@{ unite = ""; poste = $env:COMPUTERNAME; langue_attendue = "fr-FR"; intervalle_secondes = 5 }
@@ -94,6 +171,15 @@ $script:pannes = @(
     @{ id = "filtres"; fiche = 16; titre = "Les touches filtres sont activées"; cause = "Maj droite a été maintenue 8 secondes : le clavier ignore les frappes rapides."
        etapes = @("Maintenez Maj droite 8 secondes.", "Ou Paramètres > Accessibilité > Clavier : désactivez Touches filtres.")
        test = { [BoomerNative]::FilterOn() } }
+    @{ id = "muet"; fiche = 27; titre = "Le son est coupé"; cause = "Pour l'instant, votre son sort par « {sortie} », mais il est coupé (muet)."
+       etapes = @("Cliquez sur l'icône haut-parleur en bas à droite.", "Cliquez sur le haut-parleur barré pour remettre le son.", "Vérifiez aussi le bouton muet du casque et le son du logiciel.")
+       test = { Lire-Son; $script:audio.volume -ge 0 -and $script:audio.muet }; confirmations = 2 }
+    @{ id = "volume0"; fiche = 27; titre = "Le volume est à zéro"; cause = "Pour l'instant, votre son sort par « {sortie} », avec un volume à {volume} %."
+       etapes = @("Cliquez sur l'icône haut-parleur en bas à droite.", "Montez le curseur de volume.", "Vérifiez aussi le volume du logiciel (lecteur, réunion).")
+       test = { Lire-Son; $script:audio.volume -ge 0 -and -not $script:audio.muet -and $script:audio.volume -le 1 }; confirmations = 2 }
+    @{ id = "mauvaissortie"; fiche = 28; titre = "Le son ne sort pas dans votre casque"; cause = "Pour l'instant, votre son sort par « {sortie} » alors que « {casque} » est branché."
+       etapes = @("Cliquez sur l'icône haut-parleur en bas à droite.", "Cliquez sur la petite flèche à droite du volume.", "Choisissez « {casque} » dans la liste.")
+       test = { Lire-Son; $script:audio.casque -and $script:audio.volume -ge 0 -and $script:audio.sortie -notmatch $script:motsCasque }; confirmations = 2 }
 )
 
 # --- registre CSV (format commun avec l'application mobile)
@@ -124,6 +210,7 @@ $menu = New-Object System.Windows.Forms.ContextMenuStrip
 $script:miEtat = $menu.Items.Add("Tout va bien"); $script:miEtat.Enabled = $false
 [void]$menu.Items.Add("-")
 $miVerif = $menu.Items.Add("Vérifier maintenant")
+$script:miSon = $menu.Items.Add("Où sort mon son ?")
 $miGuide = $menu.Items.Add("J'ai un problème… (guide Boomer)")
 $miReg = $menu.Items.Add("Ouvrir le registre des incidents")
 [void]$menu.Items.Add("-")
@@ -136,6 +223,9 @@ function Ouvrir-Guide {
     $g = Join-Path $script:dossier "Boomer-Guide.html"
     if (Test-Path $g) { Start-Process $g } else { [System.Windows.Forms.MessageBox]::Show("Le guide Boomer-Guide.html est introuvable à côté de l'agent.", "Boomer") | Out-Null }
 }
+
+# --- remplace {sortie}, {volume}, {casque} par les valeurs lues
+function Remplir($t) { "$t".Replace("{sortie}", "$($script:audio.sortie)").Replace("{volume}", "$($script:audio.volume)").Replace("{casque}", "$($script:audio.casque)") }
 
 # --- mesure de texte (retour à la ligne)
 function Hauteur($texte, $police, $largeur) {
@@ -170,16 +260,16 @@ function Montrer-Popup($panne) {
     $f.Text = "Boomer"; $f.FormBorderStyle = "FixedToolWindow"; $f.TopMost = $true; $f.ShowInTaskbar = $false
     $f.BackColor = [System.Drawing.Color]::White; $f.Font = New-Object System.Drawing.Font("Segoe UI", 10)
     $bandeau = New-Object System.Windows.Forms.Panel; $bandeau.BackColor = [System.Drawing.ColorTranslator]::FromHtml("#ff7a1a"); $bandeau.SetBounds(0, 0, $w, 8); $f.Controls.Add($bandeau)
-    $lt = New-Object System.Windows.Forms.Label; $lt.Text = $panne.titre; $lt.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
+    $lt = New-Object System.Windows.Forms.Label; $lt.Text = (Remplir $panne.titre); $lt.Font = New-Object System.Drawing.Font("Segoe UI", 13, [System.Drawing.FontStyle]::Bold)
     $ht = Hauteur $lt.Text $lt.Font ($w - 32); $lt.SetBounds(16, 18, ($w - 32), $ht); $f.Controls.Add($lt)
     $y = 18 + $ht + 4
-    $lc = New-Object System.Windows.Forms.Label; $lc.Text = $panne.cause; $lc.ForeColor = [System.Drawing.Color]::DimGray
+    $lc = New-Object System.Windows.Forms.Label; $lc.Text = (Remplir $panne.cause); $lc.ForeColor = [System.Drawing.Color]::DimGray
     $hc = Hauteur $lc.Text $f.Font ($w - 32); $lc.SetBounds(16, $y, ($w - 32), $hc); $f.Controls.Add($lc)
     $y += $hc + 12
     $script:popupCases = @()
     $i = 1
     foreach ($e in $panne.etapes) {
-        $cb = New-Object System.Windows.Forms.CheckBox; $cb.Text = "$i. $e"; $cb.AutoSize = $false; $cb.CheckAlign = "TopLeft"; $cb.TextAlign = "TopLeft"
+        $cb = New-Object System.Windows.Forms.CheckBox; $cb.Text = "$i. " + (Remplir $e); $cb.AutoSize = $false; $cb.CheckAlign = "TopLeft"; $cb.TextAlign = "TopLeft"
         $hcb = [Math]::Max(26, (Hauteur $cb.Text $f.Font ($w - 70)) + 6)
         $cb.SetBounds(18, $y, ($w - 36), $hcb); $f.Controls.Add($cb); $script:popupCases += $cb
         $y += $hcb + 6; $i++
@@ -215,10 +305,11 @@ function Montrer-Popup($panne) {
 
 # --- état de l'icône
 function Mettre-A-Jour {
+    $script:miSon.Text = "Où sort mon son ?  (" + (Texte-Son) + ")"
     if ($script:actives.Count -eq 0) {
         $script:tray.Icon = $script:icVert; $script:tray.Text = "Boomer : tout va bien"; $script:miEtat.Text = "Tout va bien"
     } else {
-        $t = ($script:pannes | Where-Object { $script:actives.ContainsKey($_.id) } | Select-Object -First 1).titre
+        $t = Remplir (($script:pannes | Where-Object { $script:actives.ContainsKey($_.id) } | Select-Object -First 1).titre)
         $script:tray.Text = ("Boomer : " + $t); if ($script:tray.Text.Length -gt 63) { $script:tray.Text = $script:tray.Text.Substring(0, 63) }
         $script:miEtat.Text = "Problème : $t"
     }
@@ -234,7 +325,7 @@ function Verifier {
                 $script:actives[$p.id] = $true
                 $snooze = $script:report[$p.id]
                 if (-not $snooze -or (Get-Date) -gt $snooze) {
-                    $script:tray.ShowBalloonTip(5000, "Boomer", $p.titre, "Warning")
+                    $script:tray.ShowBalloonTip(5000, "Boomer", (Remplir $p.titre), "Warning")
                     Montrer-Popup $p
                 }
             }
@@ -261,6 +352,7 @@ $tCheck.Add_Tick({ Verifier })
 
 $miVerif.Add_Click({ $script:report = @{}; Verifier; if ($script:actives.Count -eq 0) { $script:tray.ShowBalloonTip(3000, "Boomer", "Aucun problème détecté sur ce poste.", "Info") } })
 $miGuide.Add_Click({ Ouvrir-Guide })
+$script:miSon.Add_Click({ Lire-Son; $script:tray.ShowBalloonTip(5000, "Boomer – son", ("Pour l'instant, votre son sort par : $($script:audio.sortie)`n" + $(if ($script:audio.volume -lt 0) { "Aucune sortie son active." } elseif ($script:audio.muet) { "Le son est COUPÉ." } else { "Volume : $($script:audio.volume) %" })), "Info") })
 $miReg.Add_Click({ if (Test-Path $script:regPath) { Start-Process $script:regPath } else { [System.Windows.Forms.MessageBox]::Show("Aucun incident enregistré pour l'instant.", "Boomer") | Out-Null } })
 $script:tray.Add_MouseClick({ param($s, $e) if ($e.Button -eq "Left") {
     $act = $script:pannes | Where-Object { $script:actives.ContainsKey($_.id) } | Select-Object -First 1

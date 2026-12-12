@@ -184,7 +184,7 @@ $script:pannes = @(
 
 # --- registre CSV (format commun avec l'application mobile)
 function Ecrire-Registre($panne, $resultat, $etapes, $mode) {
-    if (-not (Test-Path $script:regPath)) { Set-Content -Path $script:regPath -Value '"date";"unite";"poste";"fiche";"probleme";"identification";"resultat";"etapes"' -Encoding UTF8 }
+    if (-not (Test-Path $script:regPath)) { Set-Content -Path $script:regPath -Value '"date";"unite";"poste";"code";"probleme";"identification";"resultat";"etapes"' -Encoding UTF8 }
     $vals = @((Get-Date).ToString("s"), $script:cfg.unite, $script:cfg.poste, $panne.fiche, $panne.titre, $mode, $resultat, ($etapes -join " / "))
     Add-Content -Path $script:regPath -Value (($vals | ForEach-Object { '"' + ("$_" -replace '"', '""') + '"' }) -join ";") -Encoding UTF8
 }
@@ -232,18 +232,18 @@ function Hauteur($texte, $police, $largeur) {
     [System.Windows.Forms.TextRenderer]::MeasureText($texte, $police, (New-Object System.Drawing.Size($largeur, 0)), [System.Windows.Forms.TextFormatFlags]::WordBreak).Height
 }
 
-# --- fiche pour le technicien
+# --- signalement pour le technicien
 function Montrer-Fiche($panne, $faites) {
-    $t = "FICHE BOOMER – " + (Get-Date).ToString("dd/MM/yyyy HH:mm") + "`r`nProblème : $($panne.titre) (fiche n°$($panne.fiche))`r`nDétecté automatiquement par l'agent`r`nÉtapes faites :`r`n" +
+    $t = "SIGNALEMENT BOOMER – " + (Get-Date).ToString("dd/MM/yyyy HH:mm") + "`r`nProblème : $($panne.titre)`r`nDétecté automatiquement par l'agent`r`nÉtapes faites :`r`n" +
          $(if (@($faites).Count) { (@($faites) | ForEach-Object { "  + $_" }) -join "`r`n" } else { "  (aucune cochée)" }) +
          "`r`nRésultat : non résolu – intervention demandée`r`nUnité : $($script:cfg.unite)`r`nPoste : $($script:cfg.poste)"
     $f = New-Object System.Windows.Forms.Form
-    $f.Text = "Boomer – fiche pour le technicien"; $f.ClientSize = New-Object System.Drawing.Size(444, 322); $f.StartPosition = "CenterScreen"; $f.TopMost = $true
+    $f.Text = "Boomer – signalement pour le technicien"; $f.ClientSize = New-Object System.Drawing.Size(444, 322); $f.StartPosition = "CenterScreen"; $f.TopMost = $true
     $f.Font = New-Object System.Drawing.Font("Segoe UI", 10); $f.FormBorderStyle = "FixedDialog"; $f.MaximizeBox = $false; $f.MinimizeBox = $false
     $tb = New-Object System.Windows.Forms.TextBox; $tb.Multiline = $true; $tb.ReadOnly = $true; $tb.ScrollBars = "Vertical"; $tb.Text = $t; $tb.Font = New-Object System.Drawing.Font("Consolas", 10)
     $tb.SetBounds(14, 14, 416, 240); $f.Controls.Add($tb)
-    $bc = New-Object System.Windows.Forms.Button; $bc.Text = "Copier la fiche"; $bc.SetBounds(14, 266, 200, 42); $bc.BackColor = [System.Drawing.ColorTranslator]::FromHtml("#ff5a36"); $bc.ForeColor = [System.Drawing.Color]::White; $bc.FlatStyle = "Flat"
-    $bc.Add_Click({ [System.Windows.Forms.Clipboard]::SetText($script:ficheTexte.Text); $this.Text = "Fiche copiée" })
+    $bc = New-Object System.Windows.Forms.Button; $bc.Text = "Copier le signalement"; $bc.SetBounds(14, 266, 200, 42); $bc.BackColor = [System.Drawing.ColorTranslator]::FromHtml("#ff5a36"); $bc.ForeColor = [System.Drawing.Color]::White; $bc.FlatStyle = "Flat"
+    $bc.Add_Click({ [System.Windows.Forms.Clipboard]::SetText($script:ficheTexte.Text); $this.Text = "Signalement copié" })
     $bf = New-Object System.Windows.Forms.Button; $bf.Text = "Fermer"; $bf.SetBounds(230, 266, 200, 42); $bf.Add_Click({ $this.FindForm().Close() })
     $f.Controls.AddRange(@($bc, $bf))
     $script:ficheTexte = $tb

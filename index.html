@@ -65,7 +65,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .manual{display:flex;gap:8px;margin-top:10px}.manual input{flex:1}
 input[type=search],input[type=text]{font:inherit;font-size:17px;min-height:48px;padding:10px 14px;border-radius:14px;border:0;background:var(--card2);color:var(--ink);width:100%}
 </style>
-<section class="view on" id="v-scan" aria-label="Scanner">
+<section class="view" id="v-scan" aria-label="Signaler">
 <h1 class="lt">Signaler</h1>
 <p class="sub">Montrez le message ou dites ce qui ne va pas.</p>
 <div class="vf" id="vf" role="button" aria-label="Viseur du scanner"><video id="vid" playsinline muted autoplay></video><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span><span class="line"></span><p class="vtxt" id="vtxt">Ouverture de la caméra…</p></div>
@@ -87,19 +87,17 @@ input[type=search],input[type=text]{font:inherit;font-size:17px;min-height:48px;
 .tile svg{width:50px;height:50px}
 .tile span{font-size:13px;font-weight:600;text-align:center;line-height:1.15}
 .tile.dragging{opacity:.3}
-.dock{position:sticky;bottom:0;margin-top:16px;border-radius:22px;border:2.5px dashed var(--sep);background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);min-height:84px;display:flex;align-items:center;gap:14px;padding:12px 16px;transition:.15s}
+.dock{position:sticky;top:0;z-index:3;margin:0 0 16px;border-radius:22px;border:2.5px dashed var(--sep);background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(10px);min-height:84px;display:flex;align-items:center;gap:14px;padding:12px 16px;transition:.15s}
 .dock.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
 .bdot{width:52px;height:52px;flex:none;border-radius:16px;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:800;font-size:26px}
 .dock b{display:block}.dock small{color:var(--mute);font-size:14px}
 .res{display:flex;flex-direction:column;background:var(--card);border-radius:16px;overflow:hidden;margin-bottom:12px}
 </style>
-<section class="view" id="v-app" aria-label="Appareils">
-<h1 class="lt">Appareils</h1>
+<section class="view on" id="v-app" aria-label="Symptômes">
+<h1 class="lt">Symptômes</h1>
 <p class="sub">Glissez l'appareil en panne sur Boomer.</p>
-<div class="srch"><input type="search" id="q" placeholder="Rechercher : écran noir, QWERTY…" autocomplete="off" aria-label="Rechercher un problème"></div>
-<div id="qres"></div>
-<div class="grid" id="grid"></div>
 <div class="dock" id="dock"><span class="bdot">B</span><span><b>Déposez ici</b><small>ou touchez simplement un appareil</small></span></div>
+<div class="grid" id="grid"></div>
 </section>
 
 <style>
@@ -156,11 +154,11 @@ pre.tk{white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;backg
 .ok-big{text-align:center;padding:24px 0 8px}.ok-big b{display:block;font-size:64px;line-height:1;color:var(--ok)}
 </style>
 <div class="shade" id="shade"></div>
-<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Fiche Boomer"><div class="grab"></div><div class="sbody" id="sbody"></div></div>
+<div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-label="Boomer"><div class="grab"></div><div class="sbody" id="sbody"></div></div>
 
 <nav class="tabs" aria-label="Onglets">
-<button class="tab on" data-v="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M4 12h16"/></svg>Signaler</button>
-<button class="tab" data-v="app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Appareils</button>
+<button class="tab on" data-v="app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Symptômes</button>
+<button class="tab" data-v="scan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3M4 12h16"/></svg>Signaler</button>
 <button class="tab" data-v="reg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Registre</button>
 </nav>
 </div>
@@ -225,7 +223,7 @@ const D=[
 [55,"outlook","Boîte aux lettres pleine","Quota atteint","op",1,"boite aux lettres est pleine|boite pleine|quota",["Supprimez les gros messages."],["Videz Éléments supprimés."],["Persiste : signalez-le."]],
 [41,"session","Mot de passe oublié","Non réparable sur le poste","esc",1,"",["Vérifiez Verr Maj, FRA, Verr Num."],["Sinon : procédure officielle."]],
 [42,"session","Mot de passe refusé alors qu'il est bon","Verr Maj, QWERTY, Verr Num","op",0,"mot de passe est incorrect|mot de passe incorrect",["Voyant Verr Maj éteint ?"],["FRA en bas de l'écran ?"],["Touchez l'œil pour voir ce que vous tapez."]],
-[43,"session","Compte verrouillé","Trop d'essais","esc",1,"compte est verrouille|compte a ete verrouille|compte verrouille",["Attendez le délai s'il existe."],["Sinon : fiche technicien."]],
+[43,"session","Compte verrouillé","Trop d'essais","esc",1,"compte est verrouille|compte a ete verrouille|compte verrouille",["Attendez le délai s'il existe."],["Sinon : prévenez le support."]],
 [44,"session","Écran « verrouillé »","Verrouillage ou veille","op",0,"verrouille",["<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Suppr</kbd> puis mot de passe."]],
 [45,"session","Changer mon mot de passe","Mot de passe expiré","op",0,"mot de passe a expire|devez changer",["Suivez l'invite à l'écran."]],
 [46,"alim pc","Le PC ne s'allume pas","Prise ou multiprise","op",1,"",["Prise et multiprise."],["Autre prise."],["Interrupteur arrière."]],
@@ -282,7 +280,7 @@ function fiche(d,mode){const[bc,bl]=BD[d.r];
  <ol class="steps">${d.st.map((s,i)=>`<li><label><input type="checkbox" data-i="${i}"><span>${s}</span></label></li>`).join("")}</ol>
  <div class="slide" id="sl" aria-hidden="true"><span class="l">← Pas résolu</span><span class="r">Résolu →</span><span class="knob" id="kn">B</span></div>
  <div class="or"><button style="background:var(--ko);color:#fff" id="ko">Pas résolu</button><button style="background:var(--ok);color:#fff" id="ok">Résolu</button></div>
- <p class="src">Fiche n°${d.n} · ${d.s?"source vérifiée":"à valider sur vos postes"} · identifiée par ${mode}. Glissez la pastille B ou touchez un bouton.</p>`);
+ <p class="src">Glissez la pastille B ou touchez un bouton.</p>`);
  const fin=ok=>{const tried=$$("#sbody .steps input:checked").map(c=>strip(d.st[c.dataset.i]));
   const e={id:Date.now(),ts:new Date().toISOString(),unite:ID.unite,poste:ID.poste,n:d.n,t:strip(d.t),eq:ic(d),mode,ok,tried};REG.unshift(e);save();ok?done():ticket(e)};
  $("#ok").onclick=()=>fin(true);$("#ko").onclick=()=>fin(false);
@@ -294,15 +292,15 @@ function fiche(d,mode){const[bc,bl]=BD[d.r];
   if(x<W*.22)fin(false);else if(x>W*.62)fin(true);else kn.style.left=""});
 }
 function done(){openSheet(`<div class="ok-big"><b>✓</b><h2 class="lt" style="font-size:26px">C'est réglé !</h2><p class="sub">Inscrit au registre. Aucun déplacement de technicien.</p></div><button class="big b-card" id="cl">Terminer</button>`);$("#cl").onclick=closeSheet}
-const tkText=e=>{const d=new Date(e.ts);return `FICHE BOOMER – ${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}
-Problème : ${e.t} (fiche n°${e.n})
+const tkText=e=>{const d=new Date(e.ts);return `SIGNALEMENT BOOMER – ${d.toLocaleDateString("fr-FR")} ${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})}
+Problème : ${e.t}
 Identifié par : ${e.mode}
 Étapes faites :
 ${e.tried.length?e.tried.map(x=>"  ✓ "+x).join("\n"):"  (aucune cochée)"}
 Résultat : ${e.ok?"résolu par l'opérateur":"non résolu – intervention demandée"}
 Unité : ${e.unite||"________"}
 Poste : ${e.poste||"________"}`};
-function ticket(e){openSheet(`<h2 class="lt" style="font-size:26px">On prévient le technicien</h2><p class="sub">Fiche inscrite au registre. Copiez-la pour le support.</p><pre class="tk" id="tk"></pre><button class="big b-acc" id="cp">Copier la fiche</button><button class="big b-card" id="cl" style="margin-top:10px">Fermer</button>`);
+function ticket(e){openSheet(`<h2 class="lt" style="font-size:26px">On prévient le technicien</h2><p class="sub">Inscrit au registre. Copiez ce signalement pour le support.</p><pre class="tk" id="tk"></pre><button class="big b-acc" id="cp">Copier le signalement</button><button class="big b-card" id="cl" style="margin-top:10px">Fermer</button>`);
  $("#tk").textContent=tkText(e);$("#cl").onclick=closeSheet;$("#cp").onclick=ev=>copy($("#tk").textContent,ev.currentTarget)}
 async function copy(txt,btn){try{await navigator.clipboard.writeText(txt);btn.textContent="Copié ✓"}catch(x){btn.textContent="Sélectionnez le texte et copiez"}}
 
@@ -323,18 +321,13 @@ function dnd(el,target,onDrop){let s=null;
 $("#grid").innerHTML=EQ.map(([k,l])=>`<button class="tile" data-k="${k}">${svg(k)}<span>${l}</span></button>`).join("");
 $$(".tile").forEach(t=>dnd(t,()=>$("#dock"),()=>{const k=t.dataset.k;listSheet(EQ.find(e=>e[0]===k)[1],D.filter(d=>d.eq.includes(k)))}));
 $("#dock").onclick=()=>listSheet("Tous les problèmes",D);
-$("#q").addEventListener("input",e=>{const v=norm(e.target.value.trim());
- if(v.length<2){$("#qres").innerHTML="";$("#grid").hidden=false;return}
- const w=v.split(/\s+/),items=D.filter(d=>w.every(x=>norm(d.t+" "+d.c+" "+d.eq.join(" ")+" "+d.k.join(" ")).includes(x)));
- $("#grid").hidden=true;
- $("#qres").innerHTML=`<div class="res">${items.map(d=>`<button class="row" data-n="${d.n}">${svg(ic(d))}<span class="tx">${d.t}<small>${d.c}</small></span>›</button>`).join("")||'<p class="empty">Rien trouvé. Essayez un autre mot.</p>'}</div>`;
- $$("#qres .row").forEach(b=>b.onclick=()=>fiche(D.find(d=>d.n==b.dataset.n),"recherche"))});
+
 
 // --- onglet Scanner
 const vf=$("#vf");
 function scan(text,mode="scan"){vf.classList.add("busy");$("#vtxt").textContent="Analyse…";
  setTimeout(()=>{vf.classList.remove("busy");const r=rank(text);
-  if(r.sure){$("#vtxt").textContent=`Identifié : fiche n°${r.list[0].n}`;fiche(r.list[0],mode)}
+  if(r.sure){$("#vtxt").textContent="Problème identifié";fiche(r.list[0],mode)}
   else if(r.list.length){$("#vtxt").textContent="Plusieurs pistes possibles";listSheet("Vous parlez peut-être de…",r.list,mode)}
   else{$("#vtxt").textContent="Pas reconnu. Essayez l'onglet Appareils.";}},mode==="voix"?300:1100)}
 $("#car").innerHTML=SMP.map((s,i)=>`<button class="smp" data-i="${i}" style="background:${s.bg}" aria-label="Exemple : ${esc(s.txt)}">${s.h}</button>`).join("");
@@ -358,7 +351,7 @@ function loop(){clearTimeout(scanT);scanT=setTimeout(async()=>{
  if(!stream||!worker||busy||sh.classList.contains("on")||!$("#v-scan").classList.contains("on")||document.hidden||!vid.videoWidth){loop();return}
  busy=true;try{const txt=await lire(vid,vid.videoWidth,vid.videoHeight);
   if(txt.length>3){const r=rank(txt);
-   if(r.sure&&!(r.list[0].n===lastN&&Date.now()-lastT<15000)){lastN=r.list[0].n;lastT=Date.now();setV("Identifié : fiche n°"+r.list[0].n);if(navigator.vibrate)navigator.vibrate(60);fiche(r.list[0],"scan")}
+   if(r.sure&&!(r.list[0].n===lastN&&Date.now()-lastT<15000)){lastN=r.list[0].n;lastT=Date.now();setV("Problème identifié");if(navigator.vibrate)navigator.vibrate(60);fiche(r.list[0],"scan")}
    else if(!r.sure)setV("Je lis… approchez-vous du message")}}catch(e){}
  busy=false;loop()},800)}
 vf.addEventListener("click",()=>{if(!stream)startCam().then(()=>{if(!stream)$("#cam").click()})});
@@ -398,7 +391,7 @@ function reg(){const ok=REG.filter(e=>e.ok).length,ko=REG.length-ok;
  const L=REG.filter(e=>F==="all"||(F==="ok")===e.ok);
  $("#reg").innerHTML=L.length?L.map(e=>{const d=new Date(e.ts);return `<button class="row" data-id="${e.id}">${svg(e.eq)}<span class="tx">${esc(e.t)}<small>${d.toLocaleDateString("fr-FR",{day:"2-digit",month:"short"})} ${d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})} · ${esc(e.mode)}</small></span><span class="pill ${e.ok?"p-ok":"p-ko"}">${e.ok?"Résolu":"Transmis"}</span></button>`}).join(""):'<p class="empty">Aucun incident pour l\'instant.<br>Ils s\'inscrivent ici automatiquement.</p>';
  $$("#reg .row").forEach(b=>b.onclick=()=>ticket(REG.find(e=>e.id==b.dataset.id)))}
-$("#csv").onclick=e=>{const rows=[["date","unite","poste","fiche","probleme","identification","resultat","etapes"]].concat(REG.map(x=>[x.ts,x.unite||"",x.poste||"",x.n,x.t,x.mode,x.ok?"resolu":"transmis",x.tried.join(" / ")]));
+$("#csv").onclick=e=>{const rows=[["date","unite","poste","code","probleme","identification","resultat","etapes"]].concat(REG.map(x=>[x.ts,x.unite||"",x.poste||"",x.n,x.t,x.mode,x.ok?"resolu":"transmis",x.tried.join(" / ")]));
  copy(rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(";")).join("\n"),e.currentTarget)};
 $("#clr").onclick=e=>{const b=e.currentTarget;if(b.dataset.c){REG=[];save();reg();b.textContent="Vider";delete b.dataset.c;$("#msg").textContent="Registre vidé."}else{b.dataset.c=1;b.textContent="Confirmer ?";setTimeout(()=>{b.textContent="Vider";delete b.dataset.c},3000)}};
 }

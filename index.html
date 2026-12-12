@@ -2,11 +2,13 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f2f2f7">
 <title>Boomer mobile</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Boomer">
 <meta name="claude:search" content="Maquette fonctionnelle d'une application iPhone de dépannage informatique : scanner un message d'erreur Windows pour l'identifier, glisser l'appareil en panne sur Boomer pour obtenir la marche à suivre, glisser le curseur vers Résolu ou Pas résolu, et consulter le registre des incidents.">
 <style>
@@ -18,7 +20,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--card2:light-dark(#e9e9ee,#2c2c2e);--ink:light-dark(#111,#f5f5f7);--mute:light-dark(#6c6c72,#98989f);--sep:light-dark(#d8d8de,#38383a);--acc:#ff5a36;--ok:#34c759;--ko:#ff3b30;--warn:#ff9f0a;--page:light-dark(#dcdad6,#121214)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:var(--page);color:var(--ink);font:17px/1.4 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,"SF Pro Text","Segoe UI",system-ui,sans-serif;overflow-x:clip}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 :focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -26,32 +28,27 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 </head>
 <body>
 <style>
-.stage{min-height:100vh;display:grid;place-items:center;padding:24px 12px}
-.ip{width:390px;height:820px;max-height:calc(100vh - 32px);min-height:640px;background:var(--bg);border-radius:54px;border:12px solid #1b1b1d;box-shadow:0 0 0 2px #3a3a3e,0 40px 80px -30px #000a;position:relative;overflow:clip;display:flex;flex-direction:column}
-.sb{height:50px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0;font-weight:600;font-size:15px}
-.island{width:118px;height:34px;background:#000;border-radius:20px;position:absolute;top:10px;left:50%;transform:translateX(-50%)}
-.view{flex:1;overflow-y:auto;padding:4px 18px 24px;display:none}.view.on{display:block}
-.lt{font-size:34px;font-weight:700;margin:6px 0 4px;letter-spacing:-.4px}
+.ip{width:100%;max-width:640px;height:100vh;height:100dvh;margin:0 auto;background:var(--bg);position:relative;overflow:clip;display:flex;flex-direction:column}
+.view{flex:1;overflow-y:auto;padding:calc(env(safe-area-inset-top) + 10px) max(18px,env(safe-area-inset-right)) 24px max(18px,env(safe-area-inset-left));display:none;-webkit-overflow-scrolling:touch}.view.on{display:block}
+.lt{font-size:clamp(28px,7vw,34px);font-weight:700;margin:6px 0 4px;letter-spacing:-.4px}
 .sub{color:var(--mute);margin:0 0 16px;font-size:15px}
-.tabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--sep);background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);padding:6px 6px 22px}
+.tabs{flex:none;display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--sep);background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding:6px 6px max(10px,env(safe-area-inset-bottom))}
 .tab{display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);min-height:50px;justify-content:center}
 .tab svg{width:27px;height:27px}.tab.on{color:var(--acc)}
+@media(min-width:700px){body{padding:0}.ip{border-left:1px solid var(--sep);border-right:1px solid var(--sep)}}
 .demo{font-size:12px;color:var(--mute);margin:8px 0}
-@media(max-width:500px){.stage{padding:0;display:block}.ip{width:100%;height:100vh;max-height:none;min-height:0;border:0;border-radius:0;box-shadow:none}.island{display:none}}
 </style>
-<div class="stage"><div class="ip" id="ip">
-<div class="island"></div>
-<div class="sb"><span id="clock">9:41</span><span>●●● ▮</span></div>
+<div class="ip" id="ip">
 
 <style>
-.vf{position:relative;height:300px;border-radius:26px;background:radial-gradient(120% 90% at 50% 40%,#2a2d33,#0c0d10);overflow:hidden;display:grid;place-items:center;transition:.2s}
+.vf{position:relative;height:min(52vh,440px);min-height:260px;cursor:pointer;border-radius:26px;background:radial-gradient(120% 90% at 50% 40%,#2a2d33,#0c0d10);overflow:hidden;display:grid;place-items:center;transition:.2s}
 .vf.over{box-shadow:0 0 0 4px var(--acc)}
-.vf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85}
+.vf img,.vf video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.vf img{opacity:.85}.vf video{opacity:0;transition:opacity .3s}.vf.live video{opacity:1}
 .corner{position:absolute;width:44px;height:44px;border:4px solid #fff;opacity:.9}
 .c1{top:26px;left:26px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}.c2{top:26px;right:26px;border-left:0;border-bottom:0;border-radius:0 12px 0 0}.c3{bottom:26px;left:26px;border-right:0;border-top:0;border-radius:0 0 0 12px}.c4{bottom:26px;right:26px;border-left:0;border-top:0;border-radius:0 0 12px 0}
 .line{position:absolute;left:30px;right:30px;height:3px;background:var(--acc);box-shadow:0 0 16px var(--acc);top:40px;animation:scan 2.2s ease-in-out infinite alternate}
 .vf.busy .line{animation-duration:.5s}
-@keyframes scan{to{top:256px}}
+@keyframes scan{to{top:calc(100% - 44px)}}
 .vtxt{position:relative;color:#fff;text-align:center;font-weight:600;padding:0 50px;text-shadow:0 1px 6px #000}
 .big{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:56px;border-radius:16px;font-weight:700;font-size:18px;margin-top:14px}
 .b-acc{background:var(--acc);color:#fff}.b-card{background:var(--card);border:1px solid var(--sep)}
@@ -71,14 +68,14 @@ input[type=search],input[type=text]{font:inherit;font-size:17px;min-height:48px;
 <section class="view on" id="v-scan" aria-label="Scanner">
 <h1 class="lt">Signaler</h1>
 <p class="sub">Montrez le message ou dites ce qui ne va pas.</p>
-<div class="vf" id="vf"><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span><span class="line"></span><p class="vtxt" id="vtxt">Glissez un message d'exemple ici<br>ou ouvrez l'appareil photo</p></div>
-<label class="big b-acc" for="cam"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>Ouvrir l'appareil photo</label>
+<div class="vf" id="vf" role="button" aria-label="Viseur du scanner"><video id="vid" playsinline muted autoplay></video><span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span><span class="line"></span><p class="vtxt" id="vtxt">Ouverture de la caméra…</p></div>
+
 <input id="cam" type="file" accept="image/*" capture="environment" hidden>
 <button class="big b-voice" id="mic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micl">Expliquer à la voix</span></button>
 <div id="voice" hidden><textarea id="vtx" placeholder="Ex. : ma souris ne marche plus, je n'ai pas de son…" aria-label="Votre problème en mots"></textarea><p class="vst" id="vst" aria-live="polite"></p><button class="big b-acc" id="vgo" style="margin-top:8px">Trouver la solution</button></div>
-<div id="ocr" hidden><p class="demo">Lecture automatique indisponible dans cette maquette : tapez le texte que vous voyez.</p><div class="manual"><input type="text" id="ocrt" placeholder="ex. Pas de signal"><button class="b-acc" style="border-radius:14px;padding:0 18px;font-weight:700" id="ocrb">OK</button></div></div>
+
 <h2 class="h3">Messages d'exemple</h2>
-<p class="demo">Démo : glissez une carte dans le viseur, ou touchez-la.</p>
+<p class="demo">Pour essayer sans écran en panne : touchez une carte, ou glissez-la dans le viseur.</p>
 <div class="car" id="car"></div>
 </section>
 
@@ -166,7 +163,7 @@ pre.tk{white-space:pre-wrap;font:13px/1.45 ui-monospace,Consolas,monospace;backg
 <button class="tab" data-v="app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Appareils</button>
 <button class="tab" data-v="reg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h4"/></svg>Registre</button>
 </nav>
-</div></div>
+</div>
 
 <script>
 {
@@ -258,8 +255,7 @@ let ID={unite:"",poste:""};try{ID=JSON.parse(localStorage.getItem("boomer-id"))|
 const saveID=()=>{try{localStorage.setItem("boomer-id",JSON.stringify(ID))}catch(e){}};
 
 // horloge + onglets
-const tick=()=>$("#clock").textContent=new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"});tick();setInterval(tick,30000);
-const go=v=>{$$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v));$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));if(v==="reg")reg()};
+const go=v=>{$$(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v));$$(".view").forEach(s=>s.classList.toggle("on",s.id==="v-"+v));if(v==="reg")reg();if(v==="scan")startCam();else stopCam()};
 $$(".tab").forEach(t=>t.onclick=()=>go(t.dataset.v));
 
 // identification d'un texte lu ou dit
@@ -343,10 +339,34 @@ function scan(text,mode="scan"){vf.classList.add("busy");$("#vtxt").textContent=
   else{$("#vtxt").textContent="Pas reconnu. Essayez l'onglet Appareils.";}},mode==="voix"?300:1100)}
 $("#car").innerHTML=SMP.map((s,i)=>`<button class="smp" data-i="${i}" style="background:${s.bg}" aria-label="Exemple : ${esc(s.txt)}">${s.h}</button>`).join("");
 $$(".smp").forEach(c=>dnd(c,()=>vf,()=>{const old=vf.querySelector("img");if(old)old.remove();scan(SMP[c.dataset.i].txt)}));
-$("#cam").addEventListener("change",e=>{const f=e.target.files[0];if(!f)return;const old=vf.querySelector("img");if(old)old.remove();
- const im=new Image();im.src=URL.createObjectURL(f);im.alt="Photo prise";vf.prepend(im);$("#vtxt").textContent="Photo reçue";$("#ocr").hidden=false;$("#ocrt").focus()});
-const ocrGo=()=>{const v=$("#ocrt").value.trim();if(v)scan(v)};
-$("#ocrb").onclick=ocrGo;$("#ocrt").addEventListener("keydown",e=>{if(e.key==="Enter")ocrGo()});
+// --- caméra en direct dans le viseur + lecture du texte (sur le téléphone)
+const vid=$("#vid"),cv=document.createElement("canvas"),setV=t=>{$("#vtxt").textContent=t};
+let stream=null,worker=null,wLoad=null,scanT=null,busy=false,lastN=0,lastT=0;
+function loadOCR(){if(wLoad)return wLoad;
+ wLoad=new Promise((ok,ko)=>{if(window.Tesseract)return ok();const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";s.onload=ok;s.onerror=ko;document.head.appendChild(s)})
+  .then(()=>Tesseract.createWorker("fra")).then(w=>{worker=w;return w}).catch(e=>{wLoad=null;throw e});return wLoad}
+async function startCam(){if(stream||!$("#v-scan").classList.contains("on"))return;
+ if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){setV("Caméra indisponible ici : touchez pour prendre une photo");return}
+ try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"},width:{ideal:1280}},audio:false});
+  vid.srcObject=stream;await vid.play().catch(()=>{});vf.classList.add("live");setV("Préparation de la lecture…");
+  try{await loadOCR();setV("Visez le message d'erreur")}catch(e){setV("Lecture indisponible : vérifiez la connexion")}
+  loop()}
+ catch(e){stream=null;vf.classList.remove("live");setV("Caméra refusée ou indisponible : touchez pour prendre une photo")}}
+function stopCam(){clearTimeout(scanT);if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}vf.classList.remove("live")}
+function lire(src,w,h){const s=Math.min(1,1000/w);cv.width=Math.round(w*s);cv.height=Math.round(h*s);cv.getContext("2d").drawImage(src,0,0,cv.width,cv.height);return worker.recognize(cv).then(r=>(r.data.text||"").trim())}
+function loop(){clearTimeout(scanT);scanT=setTimeout(async()=>{
+ if(!stream||!worker||busy||sh.classList.contains("on")||!$("#v-scan").classList.contains("on")||document.hidden||!vid.videoWidth){loop();return}
+ busy=true;try{const txt=await lire(vid,vid.videoWidth,vid.videoHeight);
+  if(txt.length>3){const r=rank(txt);
+   if(r.sure&&!(r.list[0].n===lastN&&Date.now()-lastT<15000)){lastN=r.list[0].n;lastT=Date.now();setV("Identifié : fiche n°"+r.list[0].n);if(navigator.vibrate)navigator.vibrate(60);fiche(r.list[0],"scan")}
+   else if(!r.sure)setV("Je lis… approchez-vous du message")}}catch(e){}
+ busy=false;loop()},800)}
+vf.addEventListener("click",()=>{if(!stream)startCam().then(()=>{if(!stream)$("#cam").click()})});
+$("#cam").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;const old=vf.querySelector("img");if(old)old.remove();
+ const im=new Image();im.src=URL.createObjectURL(f);im.alt="Photo prise";vf.prepend(im);setV("Lecture de la photo…");
+ try{await im.decode();await loadOCR();const txt=await lire(im,im.naturalWidth,im.naturalHeight);scan(txt||"","scan")}catch(x){setV("Lecture impossible : essayez l'onglet Appareils")}});
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stopCam();else startCam()});
+startCam();
 
 // --- commande vocale : dictée Claude, sinon reconnaissance vocale du navigateur, sinon micro du clavier
 let dic=null,rec=null,listening=false,base="";
